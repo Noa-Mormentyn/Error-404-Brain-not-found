@@ -76,17 +76,17 @@ $inventions = [
      'texte' => "Concept dans lequel le joueur se projette dans l'univers de son jeu vidéo favori. Cependant, la défaite du joueur aura des répercussions physiques, pouvant entraîner des séquelles, voire la mort dans les cas les plus graves."],
 
     // --- Inventions futuristes imaginaires ---
-    ['id' => 'jardin', 'nom' => 'Le jardin orbital de poche', 'date' => '2052', 'inventeur' => 'Laboratoire Hoshizora', 'lieu' => 'Japon', 'epoque' => 'futur',
+    ['id' => 'jardin', 'nom' => 'Le jardin orbital de poche', 'date' => '2044', 'inventeur' => 'Laboratoire Hoshizora', 'lieu' => 'Japon', 'epoque' => 'futur',
      'texte' => "Une sphère de verre où pousse un écosystème complet en miniature. Conçue pour les colonies lunaires, elle fournit oxygène et fruits à une personne."],
     ['id' => 'babel', 'nom' => 'Le traducteur neuronal Babel', 'date' => '2041', 'inventeur' => 'Dr Elsa Marchetti', 'lieu' => 'Suisse', 'epoque' => 'futur',
      'texte' => "Une oreillette qui traduit instantanément toutes les langues, intonations et traits d'humour compris. Les interprètes en sont devenus… nostalgiques."],
-    ['id' => 'cristal', 'nom' => 'Le cristal de mémoire', 'date' => '2060', 'inventeur' => 'Institut Nordlys', 'lieu' => 'Norvège', 'epoque' => 'futur',
+    ['id' => 'cristal', 'nom' => 'Le cristal de mémoire', 'date' => '2043', 'inventeur' => 'Institut Nordlys', 'lieu' => 'Norvège', 'epoque' => 'futur',
      'texte' => "Un quartz synthétique capable de stocker les souvenirs d'une vie entière. En le tenant entre ses mains, on peut les revivre comme au premier jour."],
     ['id' => 'holo', 'nom' => 'Le compagnon holographique', 'date' => '2039', 'inventeur' => 'Studio Aurore', 'lieu' => 'Canada', 'epoque' => 'futur',
      'texte' => "Un petit projecteur donne vie à un personnage de lumière qui converse, joue et rappelle les rendez-vous. Ressent-il vraiment quelque chose ? Les philosophes en débattent encore."],
-    ['id' => 'bottes', 'nom' => 'Les bottes antigravité', 'date' => '2047', 'inventeur' => 'Rafael Duarte', 'lieu' => 'Brésil', 'epoque' => 'futur',
+    ['id' => 'bottes', 'nom' => 'Les bottes antigravité', 'date' => '2046', 'inventeur' => 'Rafael Duarte', 'lieu' => 'Brésil', 'epoque' => 'futur',
      'texte' => "Des semelles à champ magnétique inversé permettent de flotter à quelques centimètres du sol et de bondir par-dessus les obstacles."],
-    ['id' => 'nano', 'nom' => 'Les nano-médecins', 'date' => '2055', 'inventeur' => 'Centre Hanbit', 'lieu' => 'Corée du Sud', 'epoque' => 'futur',
+    ['id' => 'nano', 'nom' => 'Les nano-médecins', 'date' => '2042', 'inventeur' => 'Centre Hanbit', 'lieu' => 'Corée du Sud', 'epoque' => 'futur',
      'texte' => "Une gélule libère des milliers de robots microscopiques qui réparent les cellules abîmées, puis se dissolvent sans laisser de trace."],
 ];
 
@@ -275,7 +275,7 @@ const MUSEE = <?= $donnees ?>;
   const ctx = canvas.getContext('2d');
 
   mk('div', { fontSize: '13px', color: '#b8a582', textAlign: 'center', marginTop: '22px', maxWidth: '900px', lineHeight: '1.6' }, null,
-    '↑ ↓ : avancer / reculer · ← → : tourner · Entrée : observer la vitrine devant vous · Échap : fermer');
+    'Z / S : avancer / reculer · Q / D : tourner · Entrée : observer la vitrine devant vous · Échap : fermer');
 
   const overlay = mk('div', { position: 'absolute', inset: '0', display: 'none' }, wrap);
 
@@ -989,9 +989,9 @@ const MUSEE = <?= $donnees ?>;
     return true;
   }
   function update(dt) {
-    const rot = (keys.has('ArrowRight') ? 1 : 0) - (keys.has('ArrowLeft') ? 1 : 0);
+    const rot = (keys.has('d') ? 1 : 0) - (keys.has('q') ? 1 : 0);
     pl.a += rot * 2.4 * dt;
-    const mv = (keys.has('ArrowUp') ? 1 : 0) - (keys.has('ArrowDown') ? 1 : 0);
+    const mv = (keys.has('z') ? 1 : 0) - (keys.has('s') ? 1 : 0);
     if (mv) {
       const sp = 2.7 * dt * mv;
       const nx = pl.x + Math.cos(pl.a) * sp, ny = pl.y + Math.sin(pl.a) * sp;
@@ -1164,7 +1164,7 @@ const MUSEE = <?= $donnees ?>;
 
   function platformStep() {
     if (gagne) return;
-    const gauche = keys.has('ArrowLeft'), droite = keys.has('ArrowRight');
+    const gauche = keys.has('q'), droite = keys.has('d');
     pg.vx = (droite ? 4.5 : 0) - (gauche ? 4.5 : 0);
     if (pg.vx) { pg.face = pg.vx > 0 ? 1 : -1; pg.t += 0.35; }
     if (jumpQueued && pg.ground) pg.vy = -12;
@@ -1213,7 +1213,7 @@ const MUSEE = <?= $donnees ?>;
     c.fillStyle = GOLD; c.font = '17px Georgia'; c.textAlign = 'left'; c.textBaseline = 'top';
     c.fillText('★ Relique secrète — Le Pingouin Sauteur', 28, 22);
     c.fillStyle = CREAM; c.font = '13px Georgia';
-    c.fillText('← → : avancer · ↑ ou Espace : sauter · Échap : quitter', 28, 48);
+    c.fillText('Q / D : avancer · Z ou Espace : sauter · Échap : quitter', 28, 48);
     c.fillStyle = INK; c.textAlign = 'right'; c.font = '15px Georgia'; c.fillText(`Chutes : ${chutes}`, DW - 20, 22);
 
     if (gagne) {
@@ -1228,10 +1228,12 @@ const MUSEE = <?= $donnees ?>;
   /* =====================================================================
    * Clavier et boucle principale
    * ===================================================================== */
+  // Commandes ZQSD (clavier AZERTY) ; minuscules pour fonctionner aussi avec Verr. Maj
+  const touche = e => (e.key.length === 1 ? e.key.toLowerCase() : e.key);
   window.addEventListener('keydown', e => {
-    const k = e.key;
+    const k = touche(e);
     if (mode === 'boutique') { if (k === 'Escape') fermerBoutique(); return; }
-    if (k.startsWith('Arrow') || k === 'Enter' || k === ' ') e.preventDefault();
+    if (k === 'Enter' || k === ' ') e.preventDefault();
     if (mode === 'start') {
       if (k === 'Enter' && !e.repeat) startGame();
     } else if (mode === 'maze') {
@@ -1244,11 +1246,11 @@ const MUSEE = <?= $donnees ?>;
     } else if (mode === 'platform') {
       if (gagne) { if (k === 'Enter' && !e.repeat) stopPlatform(true); return; }
       if (k === 'Escape') { stopPlatform(false); return; }
-      if ((k === 'ArrowUp' || k === ' ') && !e.repeat) jumpQueued = true;
+      if ((k === 'z' || k === ' ') && !e.repeat) jumpQueued = true;
       keys.add(k);
     }
   });
-  window.addEventListener('keyup', e => keys.delete(e.key));
+  window.addEventListener('keyup', e => keys.delete(touche(e)));
   window.addEventListener('blur', () => keys.clear());
 
   let last = performance.now();
