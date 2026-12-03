@@ -1,0 +1,10 @@
+services:
+  musee:
+    build: .
+    container_name: musee-inventions
+    ports:
+      - "8080:80"
+    # Décommentez pour voir vos modifications de index.php sans reconstruire l'image
+    # volumes:
+    #   - ./index.php:/var/www/html/index.php:ro
+    restart: unless-stopped
