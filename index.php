@@ -7,6 +7,7 @@
  * Aucun fichier CSS : tout le style est appliqué depuis JavaScript.
  */
 declare(strict_types=1);
+require 'catalogue.php';
 
 const COLS = 25;
 const ROWS = 17;
@@ -135,6 +136,30 @@ foreach ([5, 4, 3, 2, 0] as $ecartMin) {
     }
 }
 
+// Boutique du musée : une vitrine par article de data/*.json, près de l'entrée
+$prochesDepart = array_values(array_filter($cases, function (array $c) use ($reliques): bool {
+    if ($c[0] + $c[1] < 1) {
+        return false;
+    }
+    foreach ($reliques as $r) {
+        if ($r['x'] === $c[0] && $r['y'] === $c[1]) {
+            return false;
+        }
+    }
+    return true;
+}));
+usort($prochesDepart, fn(array $a, array $b): int => ($a[0] + $a[1]) <=> ($b[0] + $b[1]));
+$i = 0;
+foreach (chargerCatalogue() as $idProduit => $p) {
+    if (!isset($prochesDepart[$i * 2])) {
+        break;
+    }
+    [$x, $y] = $prochesDepart[$i * 2];
+    $reliques[] = ['id' => 'boutique_' . $idProduit, 'nom' => $p['webLabel'], 'produit' => (string) $idProduit,
+                   'icone' => profilProduit($p) === 'technique' ? 'velo' : 'chaussette', 'x' => $x, 'y' => $y, 'solide' => false];
+    $i++;
+}
+
 $donnees = json_encode(
     ['cols' => COLS, 'rows' => ROWS, 'grid' => $grid, 'relics' => $reliques],
     JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT
@@ -201,7 +226,8 @@ const MUSEE = <?= $donnees ?>;
     r.ty = 2 * r.y + 1.5;
     r.solid = !!r.solide && !r.secret;
   });
-  const normales = relics.filter(r => !r.secret);
+  const normales = relics.filter(r => !r.secret && !r.produit);
+  const boutiques = relics.filter(r => r.produit);   // vitrines de la boutique (hors compteur)
   const secrete = relics.find(r => r.secret);
 
   const pl = { x: 1.5, y: 1.5, a: (grid[0][0] & 2) ? Math.PI / 2 : 0 };
@@ -359,6 +385,19 @@ const MUSEE = <?= $donnees ?>;
       c.beginPath(); c.arc(90, 34, 4, 0, Math.PI * 2); c.fill();
     },
     pingouin(c) { drawPenguin(c, 90, 90, 2.6); },
+    chaussette(c) {
+      c.lineWidth = 6; c.beginPath(); c.moveTo(68, 24); c.lineTo(116, 24); c.lineTo(116, 98);
+      c.quadraticCurveTo(116, 118, 98, 128); c.lineTo(68, 150); c.quadraticCurveTo(38, 164, 32, 138);
+      c.quadraticCurveTo(30, 122, 52, 110); c.lineTo(68, 96); c.closePath(); c.stroke();
+      c.lineWidth = 4; c.beginPath(); c.moveTo(68, 44); c.lineTo(116, 44); c.moveTo(68, 58); c.lineTo(116, 58); c.stroke();
+    },
+    velo(c) {
+      c.lineWidth = 5;
+      for (const x of [44, 136]) { c.beginPath(); c.arc(x, 118, 34, 0, Math.PI * 2); c.stroke(); }
+      c.beginPath(); c.moveTo(44, 118); c.lineTo(74, 70); c.lineTo(122, 70); c.lineTo(90, 118); c.closePath();
+      c.moveTo(90, 118); c.lineTo(68, 56); c.moveTo(56, 56); c.lineTo(80, 56);
+      c.moveTo(136, 118); c.lineTo(116, 50); c.lineTo(134, 48); c.quadraticCurveTo(146, 58, 134, 68); c.stroke();
+    },
 
     jeux_retro(c) {                                                    // borne d'arcade
       c.lineWidth = 5;
@@ -634,7 +673,7 @@ const MUSEE = <?= $donnees ?>;
   });
 
   const relicTex = {};
-  for (const r of normales) {
+  for (const r of [...normales, ...boutiques]) {
     relicTex[r.id] = makeTex(g => {
       g.fillStyle = 'rgb(25,14,8)';                                    // ombre au sol
       g.beginPath(); g.ellipse(64, 124, 38, 4, 0, 0, 7); g.fill();
@@ -650,6 +689,7 @@ const MUSEE = <?= $donnees ?>;
       gr = g.createLinearGradient(0, 10, 0, 62);
       if (retro) { gr.addColorStop(0, '#1a0638'); gr.addColorStop(1, '#05010f'); }       // fond « salle d'arcade »
       else if (futur) { gr.addColorStop(0, '#123a5c'); gr.addColorStop(1, '#061426'); }  // fond bleu nuit
+      else if (r.produit) { gr.addColorStop(0, '#1f6f5c'); gr.addColorStop(1, '#0b3028'); } // fond vert « boutique »
       else { gr.addColorStop(0, '#8e1d2b'); gr.addColorStop(1, '#4a0c15'); }             // fond velours
       g.fillStyle = gr; g.fillRect(33, 9, 62, 54);
       if (futur) {
@@ -664,7 +704,7 @@ const MUSEE = <?= $donnees ?>;
       } else if (futur) ink = '#7fe6ff';
       g.save(); g.translate(39, 11); g.scale(50 / 180, 50 / 180);
       g.fillStyle = ink; g.strokeStyle = ink; g.lineCap = 'round'; g.lineJoin = 'round';
-      ICONS[r.id](g);
+      ICONS[r.icone || r.id](g);
       g.restore();
       g.fillStyle = 'rgba(255,255,255,.55)';                           // reflets du verre
       g.beginPath(); g.moveTo(36, 50); g.lineTo(52, 12); g.lineTo(56, 12); g.lineTo(40, 50); g.fill();
@@ -854,6 +894,8 @@ const MUSEE = <?= $donnees ?>;
       ctx.fillStyle = retro ? `hsl(${(performance.now() / 8) % 360},100%,62%)` : (r.epoque === 'futur' ? '#7fe6ff' : GOLD);
       ctx.beginPath(); ctx.arc(cx + (r.tx - pl.x) * S, cy + (r.ty - pl.y) * S, retro ? 5.5 + Math.sin(performance.now() / 200) : 4.5, 0, Math.PI * 2); ctx.fill();
     }
+    ctx.fillStyle = '#4fe0b0';                                          // boutique
+    for (const r of boutiques) ctx.fillRect(cx + (r.tx - pl.x) * S - 4, cy + (r.ty - pl.y) * S - 4, 8, 8);
     ctx.fillStyle = 'rgba(255,240,200,.18)';
     ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, R, pl.a - 0.58, pl.a + 0.58); ctx.closePath(); ctx.fill();
     drawStickFigure(ctx, cx, cy, pl.a, '#fff3d6');
@@ -911,7 +953,7 @@ const MUSEE = <?= $donnees ?>;
 
     const r = relicInFront();
     if (r) {
-      const txt = r.secret ? 'Entrée — Une minuscule figurine… étrange.' : `Entrée — Observer : ${r.nom}`;
+      const txt = r.secret ? 'Entrée — Une minuscule figurine… étrange.' : r.produit ? `Entrée — Boutique : ${r.nom}` : `Entrée — Observer : ${r.nom}`;
       ctx.font = '19px Georgia';
       const w = ctx.measureText(txt).width + 48;
       panel((DW - w) / 2, DH - 78, w, 50);
@@ -961,7 +1003,7 @@ const MUSEE = <?= $donnees ?>;
   /* =====================================================================
    * Écran START
    * ===================================================================== */
-  let mode = 'start';  // start | maze | fiche | platform
+  let mode = 'start';  // start | maze | fiche | platform | boutique
 
   function showStart() {
     overlay.replaceChildren();
@@ -985,6 +1027,32 @@ const MUSEE = <?= $donnees ?>;
     mode = 'maze';
     showToast('La visite commence. Bonne exploration !');
   }
+
+  /* =====================================================================
+   * Boutique : la sous-page produit s'ouvre par-dessus le musée,
+   * le labyrinthe et la progression sont conservés.
+   * ===================================================================== */
+  let cadreBoutique = null, modeAvant = 'maze';
+  function ouvrirBoutique(id) {
+    if (mode !== 'maze' && mode !== 'start') return;
+    modeAvant = mode; mode = 'boutique'; keys.clear();
+    cadreBoutique = mk('iframe', { position: 'fixed', inset: '0', width: '100%', height: '100%', border: '0', zIndex: '10', background: '#1c0f0d' });
+    cadreBoutique.title = 'Boutique du musée';
+    cadreBoutique.addEventListener('load', () => cadreBoutique && cadreBoutique.contentWindow.focus());
+    cadreBoutique.src = 'produit.php?embed=1' + (id ? '&id=' + encodeURIComponent(id) : '');
+    css(document.body, { overflow: 'hidden' });
+  }
+  function fermerBoutique() {
+    if (!cadreBoutique) return;
+    cadreBoutique.remove(); cadreBoutique = null;
+    css(document.body, { overflow: '' });
+    mode = modeAvant; window.focus();
+  }
+  window.addEventListener('message', e => {
+    if (e.origin === location.origin && e.data === 'fermer-boutique') fermerBoutique();
+  });
+  const boutonBoutique = goldButton(bar, '🛍 Boutique du musée');
+  boutonBoutique.addEventListener('click', () => { boutonBoutique.blur(); ouvrirBoutique(); });
 
   /* =====================================================================
    * Cartel (fiche) d'une relique
@@ -1162,11 +1230,12 @@ const MUSEE = <?= $donnees ?>;
    * ===================================================================== */
   window.addEventListener('keydown', e => {
     const k = e.key;
+    if (mode === 'boutique') { if (k === 'Escape') fermerBoutique(); return; }
     if (k.startsWith('Arrow') || k === 'Enter' || k === ' ') e.preventDefault();
     if (mode === 'start') {
       if (k === 'Enter' && !e.repeat) startGame();
     } else if (mode === 'maze') {
-      if (k === 'Enter') { if (!e.repeat) { const r = relicInFront(); if (r) openFiche(r); } }
+      if (k === 'Enter') { if (!e.repeat) { const r = relicInFront(); if (r) { if (r.produit) ouvrirBoutique(r.produit); else openFiche(r); } } }
       else keys.add(k);
     } else if (mode === 'fiche') {
       if (e.repeat) return;
