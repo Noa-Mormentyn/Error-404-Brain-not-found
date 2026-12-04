@@ -2,7 +2,7 @@
 // Difficulté, énigmes (aléatoires) et solutions viennent / restent côté serveur.
 const CyberEscape = (() => {
   const API = 'api.php'; // adapte le chemin si tu intègres le jeu dans un sous-dossier
-  let racine;
+  let racine, rappels = {}, fini = false;
 
   async function appel(params) {
     try {
@@ -19,13 +19,14 @@ const CyberEscape = (() => {
   function afficherErreur() {
     html(`
       <h2>⚠ Connexion au serveur impossible</h2>
-      <p>Vérifie que le site est lancé avec <code>php -S localhost:8000</code> et que <b>api.php</b> est dans le même dossier que index.php.</p>
+      <p>Vérifie que le site tourne bien sur un serveur PHP (Docker ou <code>php -S localhost:8000</code>) et que <b>api.php</b> est dans le même dossier que index.php.</p>
       <div class="ce-boutons"><button id="ce-reessayer">Réessayer</button></div>
     `);
     racine.querySelector('#ce-reessayer').onclick = retourChoix;
   }
 
   function afficher(data, temps) {
+    fini = false;
     if (data.erreur) return afficherErreur();
     if (data.choix) return afficherChoix();
     data.termine ? afficherFin(data.difficulte, temps) : afficherEnigme(data.enigme, data.difficulte);
@@ -82,6 +83,7 @@ const CyberEscape = (() => {
   }
 
   function afficherFin(difficulte, temps) {
+    fini = true;
     html(`
       <h2>✅ Musée réactivé !</h2>
       <p>Le système de sécurité est de nouveau en ligne (difficulté : <b>${difficulte}</b>). Les inventions de toutes les époques sont sauvées.</p>
@@ -95,9 +97,18 @@ const CyberEscape = (() => {
     racine.querySelector('#ce-retour').onclick = fermer;
   }
 
-  function fermer() { racine.hidden = true; }
+  // Ferme la fenêtre ; le site hôte est prévenu (onFermer) et sait si le jeu a été réussi.
+  function fermer() {
+    if (!racine || racine.hidden) return;
+    racine.hidden = true;
+    if (rappels.onFermer) rappels.onFermer(fini);
+  }
 
-  async function ouvrir() {
+  // Options : { conteneur: élément où afficher la fenêtre (sinon toute la page),
+  //             nouvelle: repartir de zéro si la partie précédente est terminée,
+  //             onFermer(reussi): appelé à la fermeture }
+  async function ouvrir(opts = {}) {
+    rappels = opts;
     if (!racine) {
       racine = document.createElement('div');
       racine.className = 'ce-overlay';
@@ -105,12 +116,16 @@ const CyberEscape = (() => {
         <button class="ce-fermer" aria-label="Fermer">×</button>
         <p class="ce-intro">⚠ ALERTE : cyberattaque sur le système du musée</p>
         <div class="ce-corps"></div></div>`;
-      document.body.appendChild(racine);
       racine.querySelector('.ce-fermer').onclick = fermer;
     }
+    const parent = opts.conteneur || document.body;
+    racine.classList.toggle('ce-integre', !!opts.conteneur);
+    if (racine.parentNode !== parent) parent.appendChild(racine);
     racine.hidden = false;
-    afficher(await appel({ action: 'state' }));
+    let data = await appel({ action: 'state' });
+    if (opts.nouvelle && data.termine) data = await appel({ action: 'reset' });
+    afficher(data);
   }
 
-  return { ouvrir };
+  return { ouvrir, fermer };
 })();

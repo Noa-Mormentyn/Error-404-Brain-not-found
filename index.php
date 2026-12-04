@@ -4,7 +4,8 @@
  * PHP : génération aléatoire du labyrinthe + placement des reliques (à chaque chargement).
  * JavaScript : vue 3D par raycasting (style musée), mini-carte, fiches des reliques,
  *              jeu de plateforme secret.
- * Aucun fichier CSS : tout le style est appliqué depuis JavaScript.
+ * Relique piégée : une vitrine (tirée au hasard) lance le Cyber Escape Challenge (api.php + cyberescape.js/css).
+ * Hors Cyber Escape, aucun fichier CSS : tout le style est appliqué depuis JavaScript.
  */
 declare(strict_types=1);
 require 'catalogue.php';
@@ -160,6 +161,13 @@ foreach (chargerCatalogue() as $idProduit => $p) {
     $i++;
 }
 
+// Relique piégée : une vitrine d'invention (ni la boutique, ni le pingouin) cache en réalité une cyberattaque.
+// Au contact, elle lance le Cyber Escape Challenge. Le choix change à chaque génération du labyrinthe.
+$piegeables = array_keys(array_filter($reliques, fn(array $r): bool => !isset($r['produit']) && empty($r['secret'])));
+if ($piegeables) {
+    $reliques[$piegeables[random_int(0, count($piegeables) - 1)]]['piegee'] = true;
+}
+
 $donnees = json_encode(
     ['cols' => COLS, 'rows' => ROWS, 'grid' => $grid, 'relics' => $reliques],
     JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT
@@ -171,11 +179,13 @@ $donnees = json_encode(
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Musée des Inventions — Labyrinthe</title>
+<link rel="stylesheet" href="cyberescape.css">
 </head>
 <body>
 <script>
 const MUSEE = <?= $donnees ?>;
 </script>
+<script src="cyberescape.js"></script>
 <script>
 (() => {
   'use strict';
@@ -222,6 +232,7 @@ const MUSEE = <?= $donnees ?>;
   relics.forEach(r => {
     r.taken = false;
     r.secret = !!r.secret;
+    r.piegee = !!r.piegee;
     r.tx = 2 * r.x + 1.5;
     r.ty = 2 * r.y + 1.5;
     r.solid = !!r.solide && !r.secret;
@@ -942,6 +953,22 @@ const MUSEE = <?= $donnees ?>;
       ctx.restore();
     }
 
+    if (alerte) {                                                      // cyberattaque : décor teinté de rouge, scanlines, glitch
+      const t = performance.now();
+      ctx.fillStyle = `rgba(255,30,30,${0.16 + 0.1 * Math.sin(t / 180)})`; ctx.fillRect(0, 0, DW, DH);
+      if (mode === 'piege') {
+        for (let i = 0; i < 8; i++) {
+          const sy = Math.random() * DH | 0, sh = 6 + Math.random() * 44 | 0;
+          ctx.drawImage(canvas, 0, sy, DW, sh, (Math.random() - 0.5) * 70, sy, DW, sh);
+        }
+        ctx.font = 'bold 34px "Courier New", monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#ff3b3b';
+        ctx.fillText('⚠ INTRUSION DÉTECTÉE ⚠', DW / 2 + (Math.random() - 0.5) * 12, DH / 2);
+      }
+      ctx.fillStyle = 'rgba(0,0,0,.2)';
+      for (let y = 0; y < DH; y += 4) ctx.fillRect(0, y, DW, 1);
+    }
+
     const vues = normales.filter(r => r.taken).length;
     panel(18, 18, 230, 56);
     ctx.fillStyle = '#c9b48a'; ctx.font = '11px Georgia'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
@@ -951,7 +978,7 @@ const MUSEE = <?= $donnees ?>;
 
     drawMinimap();
 
-    const r = relicInFront();
+    const r = mode === 'maze' ? relicInFront() : null;
     if (r) {
       const txt = r.secret ? 'Entrée — Une minuscule figurine… étrange.' : r.produit ? `Entrée — Boutique : ${r.nom}` : `Entrée — Observer : ${r.nom}`;
       ctx.font = '19px Georgia';
@@ -1003,7 +1030,7 @@ const MUSEE = <?= $donnees ?>;
   /* =====================================================================
    * Écran START
    * ===================================================================== */
-  let mode = 'start';  // start | maze | fiche | platform | boutique
+  let mode = 'start';  // start | maze | fiche | platform | boutique | piege | escape
 
   function showStart() {
     overlay.replaceChildren();
@@ -1055,6 +1082,33 @@ const MUSEE = <?= $donnees ?>;
   boutonBoutique.addEventListener('click', () => { boutonBoutique.blur(); ouvrirBoutique(); });
 
   /* =====================================================================
+   * Relique piégée : l'écran se brouille (alerte), puis le Cyber Escape
+   * Challenge s'ouvre DANS le cadre de la vue 3D : le décor du musée reste
+   * visible derrière la fenêtre. Réussi : la relique est désamorcée et sa
+   * fiche s'ouvre. Fermé avant la fin : le piège reste actif.
+   * ===================================================================== */
+  let alerte = false, piegeRelique = null, piegeFin = 0;
+  function declencherPiege(r) {
+    mode = 'piege'; keys.clear();
+    piegeRelique = r; alerte = true;
+    piegeFin = performance.now() + 1700;
+  }
+  function lancerEscape() {
+    mode = 'escape';
+    CyberEscape.ouvrir({
+      conteneur: wrap,
+      nouvelle: true,
+      onFermer: reussi => {
+        const r = piegeRelique;
+        piegeRelique = null; alerte = false; keys.clear(); window.focus();
+        mode = 'maze';
+        if (reussi) { r.piegee = false; r.desamorcee = true; openFiche(r); }
+        else showToast('Le piège est toujours actif… retentez la vitrine.', 4.5);
+      }
+    });
+  }
+
+  /* =====================================================================
    * Cartel (fiche) d'une relique
    * ===================================================================== */
   let ficheOuverte = null, ficheAnim = 0;
@@ -1096,7 +1150,7 @@ const MUSEE = <?= $donnees ?>;
     }
     const txt = mk('div', {}, card);
     mk('div', { fontSize: '12px', textTransform: 'uppercase', letterSpacing: '3px', color: '#7a5e18', marginBottom: '6px' }, txt,
-      r.secret ? '★ Relique secrète' : (r.epoque === 'futur' ? 'Relique du futur' : 'Relique historique'));
+      (r.desamorcee ? '🔓 Piège désamorcé · ' : '') + (r.secret ? '★ Relique secrète' : (r.epoque === 'futur' ? 'Relique du futur' : 'Relique historique')));
     mk('h2', { margin: '0 0 12px', fontSize: '26px', fontWeight: 'normal' }, txt, r.nom);
     mk('div', { width: '60px', height: '2px', background: GOLD, marginBottom: '12px' }, txt);
     for (const [k, v] of [['Date', r.date], ['Inventeur', r.inventeur], ['Lieu', r.lieu]]) {
@@ -1233,11 +1287,13 @@ const MUSEE = <?= $donnees ?>;
   window.addEventListener('keydown', e => {
     const k = touche(e);
     if (mode === 'boutique') { if (k === 'Escape') fermerBoutique(); return; }
+    if (mode === 'piege') { e.preventDefault(); return; }
+    if (mode === 'escape') { if (k === 'Escape') CyberEscape.fermer(); return; }
     if (k === 'Enter' || k === ' ') e.preventDefault();
     if (mode === 'start') {
       if (k === 'Enter' && !e.repeat) startGame();
     } else if (mode === 'maze') {
-      if (k === 'Enter') { if (!e.repeat) { const r = relicInFront(); if (r) { if (r.produit) ouvrirBoutique(r.produit); else openFiche(r); } } }
+      if (k === 'Enter') { if (!e.repeat) { const r = relicInFront(); if (r) { if (r.produit) ouvrirBoutique(r.produit); else if (r.piegee) declencherPiege(r); else openFiche(r); } } }
       else keys.add(k);
     } else if (mode === 'fiche') {
       if (e.repeat) return;
@@ -1258,6 +1314,9 @@ const MUSEE = <?= $donnees ?>;
     const ms = Math.min(100, now - last); last = now;
     if (mode === 'maze') {
       update(ms / 1000);
+      renderScene();
+    } else if (mode === 'piege' || mode === 'escape') {              // le musée reste affiché derrière l'alerte
+      if (mode === 'piege' && now >= piegeFin) lancerEscape();
       renderScene();
     } else if (mode === 'platform') {
       acc += ms;
