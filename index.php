@@ -281,7 +281,6 @@ const MUSEE = <?= $donnees ?>;
 
   mk('div', { fontSize: '13px', color: '#b8a582', textAlign: 'center', marginTop: '22px', maxWidth: '900px', lineHeight: '1.6' }, null,
     'Z / S : avancer / reculer · Q / D : tourner · Entrée : observer la vitrine devant vous · E : carte du musée · Échap : fermer');
-  mk('div', { fontSize: '11px', color: '#7d6d55', marginTop: '6px' }, null, 'Version 6 — carte E, reliques secrètes, victoire');
 
   const overlay = mk('div', { position: 'absolute', inset: '0', display: 'none' }, wrap);
 
@@ -1036,6 +1035,7 @@ const MUSEE = <?= $donnees ?>;
   /* =====================================================================
    * Écran START
    * ===================================================================== */
+  let depuisAccueil = false;   // jeu secret lancé depuis l'écran d'accueil (mode libre)
   let mode = 'start';  // start | maze | fiche | platform | escape | carte | victoire | boutique
 
   function showStart() {
@@ -1051,7 +1051,17 @@ const MUSEE = <?= $donnees ?>;
       'Parcourez les galeries, retrouvez les 20 vitrines d’inventions du passé et du futur… et peut-être des reliques que personne n’a jamais exposées.');
     const b = goldButton(overlay, 'START', true);
     b.addEventListener('click', startGame);
-    mk('div', { fontSize: '13px', color: '#b8a582', marginTop: '22px' }, overlay, '(ou appuyez sur Entrée)');
+    mk('div', { fontSize: '13px', color: '#b8a582', marginTop: '14px' }, overlay, '(ou appuyez sur Entrée)');
+
+    // Accès direct aux deux jeux secrets, en mode libre (ne valide pas les reliques du musée)
+    mk('div', { fontSize: '12px', letterSpacing: '4px', color: '#c9b48a', textTransform: 'uppercase', margin: '26px 0 10px' }, overlay, 'Ou jouez directement');
+    const jeux = mk('div', { display: 'flex', gap: '14px', flexWrap: 'wrap', justifyContent: 'center' }, overlay);
+    goldButton(jeux, '🐧 Le Pingouin Sauteur').addEventListener('click', e => {
+      e.currentTarget.blur(); depuisAccueil = true; startPlatform();
+    });
+    goldButton(jeux, '🔐 La Salle Close (énigmes)').addEventListener('click', e => {
+      e.currentTarget.blur(); depuisAccueil = true; startEscape(secretes.find(r => r.jeu === 'escape'));
+    });
   }
 
   function startGame() {
@@ -1196,8 +1206,15 @@ const MUSEE = <?= $donnees ?>;
 
   // Retour au musée après un jeu secret (réussi ou abandonné)
   function finSecret(r, reussi) {
+    keys.clear();
+    if (depuisAccueil) {                               // mode libre : rien n'est validé, retour à l'accueil
+      depuisAccueil = false;
+      mode = 'start';
+      showStart();
+      return;
+    }
     css(overlay, { display: 'none' }); overlay.replaceChildren();
-    mode = 'maze'; keys.clear();
+    mode = 'maze';
     if (reussi) {
       r.taken = true;
       updateCounter();
@@ -1268,7 +1285,7 @@ const MUSEE = <?= $donnees ?>;
       c.fillStyle = GOLD; c.textAlign = 'center'; c.textBaseline = 'middle';
       c.font = '34px Georgia'; c.fillText('Bravo, le pingouin a atteint le drapeau !', DW / 2, DH / 2 - 30);
       c.fillStyle = CREAM; c.font = 'italic 18px Georgia';
-      c.fillText('Relique secrète découverte. Entrée : retourner au musée', DW / 2, DH / 2 + 16);
+      c.fillText(depuisAccueil ? 'Bien joué ! Entrée : retourner à l\u2019accueil' : 'Relique secrète découverte. Entrée : retourner au musée', DW / 2, DH / 2 + 16);
     }
   }
 
@@ -1392,10 +1409,12 @@ const MUSEE = <?= $donnees ?>;
   }
 
   /* =====================================================================
-   * Jeu secret n° 2 : la Salle Close (mini escape game)
-   * On clique sur les objets du cabinet pour trouver les 4 chiffres du code.
+   * Jeu secret n° 2 : la Salle Close (escape game à énigmes)
+   * 4 énigmes (devinette, logique, observation, calcul) donnent chacune
+   * un chiffre du code de la porte. Certaines s'enchaînent :
+   * devinette → horloge, bibliothèque → clé → coffret.
    * ===================================================================== */
-  let esc = null, escCtx = null, escCanvas = null, clavier = null;
+  let esc = null, escCtx = null, escCanvas = null, panneau = null;
   const HOTSPOTS = {
     tableau: { x: 80, y: 92, w: 210, h: 150 },
     horloge: { x: 350, y: 70, w: 120, h: 120 },
@@ -1405,13 +1424,37 @@ const MUSEE = <?= $donnees ?>;
     porte: { x: 740, y: 110, w: 170, h: 300 }
   };
   const ROMAINS = ['I', 'II', 'III', 'IV'];
+  const VERT = '#3fa34d';
+  const AUTRES_COULEURS = ['#2c5aa0', '#8b5a2b', '#4b3b6b', '#a0522d', '#b8902f', '#7a1622', '#5a6270'];
+  const rnd = n => Math.floor(Math.random() * n);
+  const normaliser = t => t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .replace(/[^a-z0-9]+/g, ' ').trim().replace(/^(l|la|le|une|un) /, '');
 
   function startEscape(r) {
     mode = 'escape'; keys.clear();
+    // Paramètres tirés au hasard : chaque partie a des réponses différentes
+    const depart = 1 + rnd(4);                                   // suite : x → 2x + 1
+    const suite = [depart];
+    for (let i = 0; i < 4; i++) suite.push(suite[i] * 2 + 1);
+    const nbVerts = 2 + rnd(6);                                  // 2 à 7 livres verts
+    const d4 = rnd(10);
+    const livres = [];                                           // couleurs des livres, étagère par étagère
+    for (let row = 0; row < 3; row++) {
+      for (let x = 342, i = 0; x < 518; i++) {
+        const w = 12 + ((i * 7 + row * 3) % 9);
+        livres.push({ row, x, w, h: 40 - ((i * 5) % 6), c: AUTRES_COULEURS[(i + row * 2) % AUTRES_COULEURS.length] });
+        x += w + 3;
+      }
+    }
+    const idx = livres.map((_, i) => i).sort(() => Math.random() - 0.5).slice(0, nbVerts);
+    idx.forEach(i => { livres[i].c = VERT; });
+
     esc = {
-      r, code: Array.from({ length: 4 }, () => Math.floor(Math.random() * 10)), trouve: [false, false, false, false],
-      cle: false, coffreOuvert: false, tableauBouge: false, tapisSouleve: false, livreTire: false,
-      msg: 'Enfermé dans le cabinet secret du conservateur ! Trouvez les 4 chiffres du code de la porte.', gagne: false, survol: null
+      r, suite, livres, nbCalcul: 3 * d4 + 4,
+      code: [rnd(10), suite[4] % 10, nbVerts, d4],
+      trouve: [false, false, false, false], erreurs: {}, cle: false, tapisSouleve: false,
+      msg: 'Enfermé dans le cabinet du conservateur ! Résolvez les énigmes de la pièce pour trouver le code de la porte.',
+      gagne: false, survol: null
     };
     overlay.replaceChildren();
     css(overlay, { display: 'block', background: '#000', padding: '0' });
@@ -1426,61 +1469,136 @@ const MUSEE = <?= $donnees ?>;
       const h = HOTSPOTS[k]; return x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h;
     }) || null;
     escCanvas.addEventListener('mousemove', e => {
-      if (!esc || esc.gagne || clavier) return;
+      if (!esc || esc.gagne) return;
       const o = objetSous(...coord(e));
-      if (o !== esc.survol) { esc.survol = o; css(escCanvas, { cursor: o ? 'pointer' : 'default' }); drawEscape(); }
+      if (o !== esc.survol) { esc.survol = o; css(escCanvas, { cursor: o ? 'pointer' : 'default' }); }
     });
     escCanvas.addEventListener('click', e => {
-      if (!esc || esc.gagne || clavier) return;
+      if (!esc || esc.gagne) return;
       const o = objetSous(...coord(e));
-      if (o) actionEscape(o);
+      if (o) { fermerPanneau(); actionEscape(o); }
     });
-    drawEscape();
   }
 
-  function indice(i, lieu) {
-    esc.trouve[i] = true;
-    esc.msg = `${lieu} un papier : « ${ROMAINS[i]} = ${esc.code[i]} ». Le ${i + 1}${i ? 'e' : 'er'} chiffre du code !`;
+  /* ---------- Les 4 énigmes ---------- */
+  function enigmes() {
+    return {
+      devinette: {
+        titre: 'Énigme du tableau', type: 'Devinette', num: 0,
+        texte: 'Glissé derrière le cadre, un billet jauni :\n« J’ai des aiguilles mais je ne couds pas,\nun cadran mais je ne téléphone pas,\nje marche sans jamais avancer. Qui suis-je ? »',
+        indice: 'Indice : je suis accrochée au mur de cette pièce… et je fais tic-tac.',
+        verifier: t => /\b(horloge|pendule|montre|horloges)\b/.test(normaliser(t)),
+        succes: () => `Le billet se retourne : « ${ROMAINS[0]} = ${esc.code[0]} ». Au même instant, l’horloge ralentit…`
+      },
+      suite: {
+        titre: 'Énigme de l’horloge', type: 'Logique', num: 1,
+        texte: `Les aiguilles s’arrêtent. Sur le cadran, des nombres gravés :\n${esc.suite.slice(0, 4).join('  –  ')}  –  ?\nQuel nombre complète la suite ?`,
+        indice: 'Indice : avez-vous regardé sous le tapis ?',
+        verifier: t => normaliser(t) === String(esc.suite[4]),
+        succes: () => `Le cadran s’ouvre : « ${ROMAINS[1]} = dernier chiffre de la réponse » → ${esc.code[1]}.`
+      },
+      livres: {
+        titre: 'Énigme de la bibliothèque', type: 'Observation', num: 2,
+        texte: 'Une étiquette en laiton est vissée sur l’étagère :\n« Les livres VERTS gardent la clé.\nCombien sont-ils ? »\n(Fermez ce panneau pour bien observer la bibliothèque.)',
+        indice: 'Indice : comptez étagère par étagère, de gauche à droite.',
+        verifier: t => normaliser(t) === String(esc.code[2]) || normaliser(t) === ['zero', 'un', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept'][esc.code[2]],
+        succes: () => { esc.cle = true; return `Un livre vert bascule : une petite clé dorée tombe ! Et sur la tranche : « ${ROMAINS[2]} = ${esc.code[2]} ».`; }
+      },
+      calcul: {
+        titre: 'Énigme du coffret', type: 'Calcul', num: 3,
+        texte: `La clé tourne. Sous le couvercle, une inscription :\n« Je suis un nombre à un seul chiffre.\nMultiplié par 3 puis augmenté de 4, je deviens ${esc.nbCalcul}.\nQui suis-je ? »`,
+        indice: 'Indice : faites le chemin à l’envers. Retirez 4, puis divisez par 3.',
+        verifier: t => normaliser(t) === String(esc.code[3]),
+        succes: () => `Au fond du coffret, un dernier papier : « ${ROMAINS[3]} = ${esc.code[3]} ».`
+      }
+    };
   }
 
   function actionEscape(o) {
+    const E = enigmes(), s = esc;
     if (o === 'tableau') {
-      if (!esc.tableauBouge) { esc.tableauBouge = true; indice(0, 'Derrière le tableau, glissé dans le cadre,'); }
-      else esc.msg = 'Le tableau penche légèrement. Plus rien derrière.';
+      if (!s.trouve[0]) ouvrirEnigme(E.devinette);
+      else s.msg = 'Le tableau penche légèrement. Le billet a déjà livré son secret.';
     } else if (o === 'horloge') {
-      if (!esc.trouve[1]) indice(1, 'Le balancier s’arrête. Coincé derrière le cadran,');
-      else esc.msg = 'L’horloge s’est figée. Tic… tac… plus rien.';
+      if (!s.trouve[0]) s.msg = 'Les aiguilles tournent bien trop vite pour lire quoi que ce soit… Un autre mystère doit d’abord être percé.';
+      else if (!s.trouve[1]) ouvrirEnigme(E.suite);
+      else s.msg = 'L’horloge s’est figée. Tic… tac… plus rien.';
     } else if (o === 'biblio') {
-      if (!esc.livreTire) { esc.livreTire = true; esc.cle = true; esc.msg = 'Un livre rouge dépasse… Vous le tirez : une petite clé dorée tombe ! (ajoutée à l’inventaire)'; }
-      else esc.msg = 'Des traités d’horlogerie, de mécanique, d’optique… Rien d’autre ici.';
+      if (!s.cle) ouvrirEnigme(E.livres);
+      else s.msg = 'Des traités d’horlogerie, de mécanique, d’optique… Rien d’autre ici.';
     } else if (o === 'coffre') {
-      if (esc.coffreOuvert) esc.msg = 'Le coffret est vide à présent.';
-      else if (!esc.cle) esc.msg = 'Un coffret verrouillé. Il faudrait une clé…';
-      else { esc.coffreOuvert = true; indice(2, 'La clé tourne dans la serrure ! Au fond du coffret,'); }
+      if (!s.cle) s.msg = 'Un coffret solidement verrouillé. Il faudrait une clé…';
+      else if (!s.trouve[3]) ouvrirEnigme(E.calcul);
+      else s.msg = 'Le coffret est vide à présent.';
     } else if (o === 'tapis') {
-      if (!esc.tapisSouleve) { esc.tapisSouleve = true; indice(3, 'Vous soulevez le coin du tapis : dessous,'); }
-      else esc.msg = 'Juste de la poussière sous le tapis.';
+      s.tapisSouleve = true;
+      s.msg = 'Sous le tapis, quelqu’un a griffonné : « Chaque nombre est le double du précédent, plus un. »';
     } else if (o === 'porte') {
       ouvrirClavier();
-      return;
     }
-    drawEscape();
+  }
+
+  /* ---------- Panneaux (énigme ou serrure) ---------- */
+  function cadrePanneau(centre) {
+    fermerPanneau();
+    panneau = mk('div', Object.assign({
+      position: 'absolute', padding: '18px 22px', width: '380px', boxSizing: 'border-box',
+      background: 'linear-gradient(#f7f0de, #e6d8b8)', color: INK, textAlign: 'left',
+      boxShadow: `0 0 0 3px ${INK}, 0 0 0 6px ${GOLD}, 0 20px 40px rgba(0,0,0,.7)`
+    }, centre ? { left: '50%', top: '50%', transform: 'translate(-50%, -50%)', width: 'auto', textAlign: 'center',
+                  background: 'linear-gradient(#3b2414, #1c1008)', color: CREAM }
+              : { right: '3%', top: '15%' }), overlay);
+    return panneau;
+  }
+  function fermerPanneau() { if (panneau) { panneau.remove(); panneau = null; } }
+
+  function ouvrirEnigme(en) {
+    const p = cadrePanneau(false);
+    mk('div', { fontSize: '11px', letterSpacing: '3px', textTransform: 'uppercase', color: '#7a5e18' }, p, `${en.type} · chiffre ${ROMAINS[en.num]}`);
+    mk('div', { fontSize: '21px', margin: '4px 0 10px' }, p, en.titre);
+    mk('div', { fontSize: '15px', lineHeight: '1.5', whiteSpace: 'pre-line', marginBottom: '12px' }, p, en.texte);
+    const ligne = mk('div', { display: 'flex', gap: '8px' }, p);
+    const champ = mk('input', {
+      flex: '1', font: 'inherit', fontSize: '16px', padding: '8px 10px', border: `2px solid ${GOLD_D}`, background: '#fffaf0', color: INK
+    }, ligne);
+    champ.placeholder = 'Votre réponse…';
+    champ.autocomplete = 'off';
+    const ok = mk('button', {
+      font: 'inherit', fontSize: '15px', padding: '8px 14px', cursor: 'pointer', color: INK,
+      background: 'linear-gradient(#f6e08f, #b8902f)', border: `1px solid ${INK}`
+    }, ligne, 'Valider');
+    const retour = mk('div', { fontSize: '14px', minHeight: '20px', marginTop: '8px', color: '#8e1d2b' }, p, '');
+    const aide = mk('div', { fontSize: '14px', fontStyle: 'italic', color: '#5e4610', marginTop: '4px' }, p,
+      (esc.erreurs[en.num] || 0) >= 2 ? en.indice : '');
+    mk('div', { fontSize: '12px', color: '#6b5a44', marginTop: '10px' }, p, 'Entrée : valider · Échap : fermer le panneau');
+    const valider = () => {
+      if (!champ.value.trim()) { retour.textContent = 'Écrivez une réponse.'; return; }
+      if (en.verifier(champ.value)) {
+        esc.trouve[en.num] = true;
+        esc.msg = en.succes();
+        fermerPanneau();
+      } else {
+        esc.erreurs[en.num] = (esc.erreurs[en.num] || 0) + 1;
+        retour.textContent = 'Ce n’est pas la bonne réponse…';
+        if (esc.erreurs[en.num] >= 2) aide.textContent = en.indice;
+        champ.select();
+      }
+    };
+    ok.addEventListener('click', valider);
+    p.valider = valider;
+    setTimeout(() => champ.focus(), 0);
   }
 
   function ouvrirClavier() {
     let saisie = '';
-    clavier = mk('div', {
-      position: 'absolute', left: '50%', top: '50%', transform: 'translate(-50%, -50%)', padding: '20px 24px',
-      background: 'linear-gradient(#3b2414, #1c1008)', color: CREAM, textAlign: 'center',
-      boxShadow: `0 0 0 3px ${INK}, 0 0 0 6px ${GOLD}, 0 20px 40px rgba(0,0,0,.7)`
-    }, overlay);
-    mk('div', { fontSize: '13px', letterSpacing: '3px', color: '#c9b48a', textTransform: 'uppercase', marginBottom: '10px' }, clavier, 'Serrure à code');
+    const p = cadrePanneau(true);
+    mk('div', { fontSize: '13px', letterSpacing: '3px', color: '#c9b48a', textTransform: 'uppercase', marginBottom: '10px' }, p, 'Serrure à code');
     const ecran = mk('div', {
       fontFamily: '"Courier New", monospace', fontSize: '34px', letterSpacing: '10px', padding: '8px 14px', marginBottom: '6px',
       background: '#0d1a12', color: '#7dffa8', border: `2px solid ${GOLD_D}`, minWidth: '170px'
-    }, clavier);
-    const info = mk('div', { fontSize: '13px', minHeight: '18px', marginBottom: '10px', color: '#e8d9b5' }, clavier, '');
-    const grille = mk('div', { display: 'grid', gridTemplateColumns: 'repeat(3, 56px)', gap: '8px', justifyContent: 'center' }, clavier);
+    }, p);
+    const info = mk('div', { fontSize: '13px', minHeight: '18px', marginBottom: '10px', color: '#e8d9b5' }, p, '');
+    const grille = mk('div', { display: 'grid', gridTemplateColumns: 'repeat(3, 56px)', gap: '8px', justifyContent: 'center' }, p);
     const maj = () => { ecran.textContent = (saisie + '____').slice(0, 4); };
     const tape = ch => {
       if (ch === '←') saisie = saisie.slice(0, -1);
@@ -1490,7 +1608,7 @@ const MUSEE = <?= $donnees ?>;
     };
     const valider = () => {
       if (saisie.length < 4) { info.textContent = 'Il faut 4 chiffres.'; return; }
-      if (saisie === esc.code.join('')) { fermerClavier(); esc.gagne = true; esc.msg = ''; drawEscape(); }
+      if (saisie === esc.code.join('')) { fermerPanneau(); esc.gagne = true; esc.msg = ''; drawEscape(); }
       else { info.textContent = 'Code incorrect… la serrure résiste.'; saisie = ''; maj(); }
     };
     for (const ch of ['1', '2', '3', '4', '5', '6', '7', '8', '9', '←', '0', 'OK']) {
@@ -1500,28 +1618,28 @@ const MUSEE = <?= $donnees ?>;
       }, grille, ch);
       b.addEventListener('click', () => tape(ch));
     }
-    mk('div', { fontSize: '12px', color: '#b8a582', marginTop: '12px' }, clavier, 'Clavier : chiffres, ← effacer, Entrée valider · Échap : fermer');
-    clavier.tape = tape;
+    mk('div', { fontSize: '12px', color: '#b8a582', marginTop: '12px' }, p, 'Clavier : chiffres, ← effacer, Entrée valider · Échap : fermer');
+    p.tape = tape;
     maj();
   }
-  function fermerClavier() { if (clavier) { clavier.remove(); clavier = null; } }
 
   function toucheEscape(k, e) {
     if (e.repeat) return;
     if (esc.gagne) { if (k === 'Enter') { const r = esc.r; esc = null; finSecret(r, true); } return; }
-    if (clavier) {
-      if (k === 'Escape') fermerClavier();
-      else if (/^[0-9]$/.test(k)) clavier.tape(k);
-      else if (k === 'Backspace') clavier.tape('←');
-      else if (k === 'Enter') clavier.tape('OK');
+    if (panneau) {
+      if (k === 'Escape') fermerPanneau();
+      else if (panneau.valider) { if (k === 'Enter') panneau.valider(); }   // énigme : on laisse taper dans le champ
+      else if (/^[0-9]$/.test(k)) panneau.tape(k);
+      else if (k === 'Backspace') panneau.tape('←');
+      else if (k === 'Enter') panneau.tape('OK');
       return;
     }
     if (k === 'Escape') { const r = esc.r; esc = null; finSecret(r, false); }
   }
 
+  /* ---------- Dessin du cabinet ---------- */
   function drawEscape() {
     const c = escCtx, s = esc;
-    // Murs et sol du cabinet
     c.fillStyle = '#1f3b36'; c.fillRect(0, 0, DW, 400);
     c.fillStyle = 'rgba(212,175,55,.10)';
     for (let y = 20; y < 380; y += 30) for (let x = (y / 30) % 2 ? 15 : 0; x < DW; x += 30) {
@@ -1530,67 +1648,61 @@ const MUSEE = <?= $donnees ?>;
     c.fillStyle = GOLD; c.fillRect(0, 0, DW, 8); c.fillRect(0, 300, DW, 5);
     c.fillStyle = '#3b2414'; c.fillRect(0, 305, DW, 95);
     for (let x = 10; x < DW; x += 120) { c.strokeStyle = '#5c3b22'; c.lineWidth = 2; c.strokeRect(x, 318, 100, 66); }
-    for (let i = 0; i < 8; i++) {                               // parquet
+    for (let i = 0; i < 8; i++) {
       c.fillStyle = i % 2 ? '#8a5530' : '#7a4a28'; c.fillRect(0, 400 + i * 25, DW, 25);
       c.fillStyle = '#3a1f0c'; c.fillRect(0, 400 + i * 25, DW, 1);
       for (let x = (i % 2) * 70; x < DW; x += 140) c.fillRect(x, 400 + i * 25, 1, 25);
     }
-
     const H = HOTSPOTS;
+
     // Tapis
-    c.save(); c.fillStyle = '#7a1622'; c.beginPath(); c.ellipse(290, 505, 180, 48, 0, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#7a1622'; c.beginPath(); c.ellipse(290, 505, 180, 48, 0, 0, Math.PI * 2); c.fill();
     c.strokeStyle = GOLD; c.lineWidth = 3; c.beginPath(); c.ellipse(290, 505, 160, 38, 0, 0, Math.PI * 2); c.stroke();
     c.strokeStyle = '#d9a441'; c.lineWidth = 1.5; c.beginPath(); c.ellipse(290, 505, 90, 20, 0, 0, Math.PI * 2); c.stroke();
     if (s.tapisSouleve) {
       c.fillStyle = '#5a0f18'; c.beginPath(); c.moveTo(420, 480); c.lineTo(470, 505); c.lineTo(440, 530); c.closePath(); c.fill();
       c.fillStyle = CREAM; c.fillRect(430, 535, 26, 16);
     }
-    c.restore();
 
-    // Tableau
+    // Tableau (penche une fois la devinette résolue)
     c.save();
-    if (s.tableauBouge) { c.translate(185, 167); c.rotate(-0.12); c.translate(-185, -167); }
+    if (s.trouve[0]) { c.translate(185, 167); c.rotate(-0.12); c.translate(-185, -167); }
     c.fillStyle = '#b8902f'; c.fillRect(H.tableau.x, H.tableau.y, H.tableau.w, H.tableau.h);
     c.fillStyle = '#5e4610'; c.fillRect(H.tableau.x + 10, H.tableau.y + 10, H.tableau.w - 20, H.tableau.h - 20);
     const sky = c.createLinearGradient(0, 102, 0, 232); sky.addColorStop(0, '#e8a65a'); sky.addColorStop(1, '#5a3a5c');
     c.fillStyle = sky; c.fillRect(H.tableau.x + 14, H.tableau.y + 14, H.tableau.w - 28, H.tableau.h - 28);
     c.fillStyle = '#2b1d2c'; c.beginPath(); c.moveTo(94, 228); c.lineTo(150, 160); c.lineTo(200, 200); c.lineTo(240, 150); c.lineTo(276, 228); c.fill();
     c.restore();
-    if (s.tableauBouge) { c.fillStyle = CREAM; c.fillRect(268, 228, 26, 18); }
+    c.fillStyle = CREAM; c.fillRect(268, 228, 26, 18);                         // coin du billet qui dépasse
 
-    // Horloge murale
+    // Horloge : tourne follement tant que la devinette n'est pas résolue, puis s'arrête
     const hc = { x: H.horloge.x + 60, y: H.horloge.y + 60 };
     c.fillStyle = '#5c3b22'; c.beginPath(); c.arc(hc.x, hc.y, 56, 0, Math.PI * 2); c.fill();
     c.fillStyle = '#f4ecd8'; c.beginPath(); c.arc(hc.x, hc.y, 46, 0, Math.PI * 2); c.fill();
     c.strokeStyle = GOLD; c.lineWidth = 3; c.beginPath(); c.arc(hc.x, hc.y, 52, 0, Math.PI * 2); c.stroke();
     c.fillStyle = INK; c.font = '11px Georgia'; c.textAlign = 'center'; c.textBaseline = 'middle';
     ['XII', 'III', 'VI', 'IX'].forEach((n, i) => { const a = -Math.PI / 2 + i * Math.PI / 2; c.fillText(n, hc.x + Math.cos(a) * 36, hc.y + Math.sin(a) * 36); });
-    const tt = s.trouve[1] ? 0 : performance.now() / 1000;
+    const tt = s.trouve[0] ? 2.2 : performance.now() / 60;
     c.strokeStyle = INK; c.lineCap = 'round';
     c.lineWidth = 4; c.beginPath(); c.moveTo(hc.x, hc.y); c.lineTo(hc.x + Math.cos(tt / 12 - 1.2) * 24, hc.y + Math.sin(tt / 12 - 1.2) * 24); c.stroke();
     c.lineWidth = 2; c.beginPath(); c.moveTo(hc.x, hc.y); c.lineTo(hc.x + Math.cos(tt - 0.4) * 36, hc.y + Math.sin(tt - 0.4) * 36); c.stroke();
 
-    // Bibliothèque
+    // Bibliothèque (les livres verts sont à compter)
     const B = H.biblio;
     c.fillStyle = '#4a2e1a'; c.fillRect(B.x, B.y, B.w, B.h);
     c.fillStyle = '#2a170a'; c.fillRect(B.x + 8, B.y + 8, B.w - 16, B.h - 16);
-    const couleurs = ['#2c5aa0', '#6b8e23', '#8b5a2b', '#4b3b6b', '#a0522d', '#2f4f4f', '#b8902f'];
-    for (let row = 0; row < 3; row++) {
-      const y0 = B.y + 12 + row * 58;
-      c.fillStyle = '#4a2e1a'; c.fillRect(B.x + 8, y0 + 48, B.w - 16, 6);
-      for (let x = B.x + 12, i = 0; x < B.x + B.w - 22; i++) {
-        const w = 12 + ((i * 7 + row * 3) % 9);
-        const rouge = row === 1 && i === 5;
-        if (rouge && !s.livreTire) { c.fillStyle = '#c0392b'; c.fillRect(x - 2, y0 + 2, w + 4, 46); }
-        else if (!rouge) { c.fillStyle = couleurs[(i + row * 2) % couleurs.length]; c.fillRect(x, y0 + 8 + ((i * 5) % 6), w, 40 - ((i * 5) % 6)); }
-        x += w + 3;
-      }
+    for (let row = 0; row < 3; row++) { c.fillStyle = '#4a2e1a'; c.fillRect(B.x + 8, B.y + 60 + row * 58, B.w - 16, 6); }
+    for (const l of s.livres) {
+      const y0 = B.y + 12 + l.row * 58;
+      c.fillStyle = l.c; c.fillRect(l.x, y0 + 48 - l.h, l.w, l.h);
+      c.fillStyle = 'rgba(255,255,255,.18)'; c.fillRect(l.x + 2, y0 + 48 - l.h + 4, 2, l.h - 8);
     }
+    c.fillStyle = '#b8902f'; c.fillRect(B.x + B.w / 2 - 22, B.y + B.h - 10, 44, 7);   // étiquette en laiton
 
     // Coffret
     const K = H.coffre;
     c.fillStyle = '#5a3418'; c.fillRect(K.x, K.y + 28, K.w, K.h - 28);
-    if (s.coffreOuvert) {
+    if (s.trouve[3]) {
       c.fillStyle = '#2a170a'; c.fillRect(K.x + 6, K.y + 30, K.w - 12, 20);
       c.fillStyle = '#7a4a24'; c.fillRect(K.x, K.y - 8, K.w, 20);
     } else {
@@ -1607,21 +1719,19 @@ const MUSEE = <?= $donnees ?>;
       c.strokeStyle = '#2a170a'; c.lineWidth = 3; c.strokeRect(D.x + 26, D.y + 28, D.w - 52, 110); c.strokeRect(D.x + 26, D.y + 156, D.w - 52, 120);
       c.fillStyle = GOLD; c.beginPath(); c.arc(D.x + D.w - 30, D.y + 160, 8, 0, Math.PI * 2); c.fill();
       c.fillStyle = '#111'; c.fillRect(D.x + D.w / 2 - 22, D.y + 60, 44, 54);
-      c.fillStyle = '#7dffa8'; c.font = '12px "Courier New"'; c.fillText('????', D.x + D.w / 2, D.y + 74);
+      c.fillStyle = '#7dffa8'; c.font = '12px "Courier New"'; c.textAlign = 'center'; c.fillText('????', D.x + D.w / 2, D.y + 74);
       c.fillStyle = '#555'; for (let i = 0; i < 9; i++) c.fillRect(D.x + D.w / 2 - 15 + (i % 3) * 11, D.y + 84 + Math.floor(i / 3) * 9, 8, 6);
     }
     c.strokeStyle = GOLD_D; c.lineWidth = 6; c.strokeRect(D.x - 3, D.y - 3, D.w + 6, D.h + 3);
 
-    // Surbrillance de l'objet survolé
     if (s.survol && !s.gagne) {
       const h = H[s.survol];
       c.strokeStyle = 'rgba(255,230,150,.9)'; c.lineWidth = 2; c.setLineDash([8, 6]);
       c.strokeRect(h.x - 4, h.y - 4, h.w + 8, h.h + 8); c.setLineDash([]);
     }
 
-    // Lumière de lampe et vignette
     const v = c.createRadialGradient(DW * 0.45, 250, 120, DW * 0.45, 300, DW * 0.75);
-    v.addColorStop(0, 'rgba(255,220,150,.06)'); v.addColorStop(1, 'rgba(0,0,0,.65)');
+    v.addColorStop(0, 'rgba(255,220,150,.06)'); v.addColorStop(1, 'rgba(0,0,0,.6)');
     c.fillStyle = v; c.fillRect(0, 0, DW, DH);
 
     // Interface
@@ -1630,18 +1740,18 @@ const MUSEE = <?= $donnees ?>;
     c.fillStyle = GOLD; c.font = '17px Georgia'; c.textAlign = 'left'; c.textBaseline = 'top';
     c.fillText('★ Relique secrète — La Salle Close', 28, 22);
     c.fillStyle = CREAM; c.font = '13px Georgia';
-    c.fillText('Cliquez sur les objets pour fouiller · Échap : quitter', 28, 48);
+    c.fillText(`Cliquez sur les objets · Énigmes résolues : ${s.trouve.filter(Boolean).length} / 4 · Échap : quitter`, 28, 48);
 
     c.fillStyle = 'rgba(20,10,8,.85)'; c.fillRect(DW - 250, 14, 236, 58);
     c.strokeStyle = GOLD; c.strokeRect(DW - 249, 15, 234, 56);
     c.fillStyle = '#c9b48a'; c.font = '11px Georgia'; c.fillText('CARNET DU CODE', DW - 236, 22);
     c.fillStyle = '#7dffa8'; c.font = 'bold 24px "Courier New"';
-    c.fillText(esc.code.map((d, i) => (s.trouve[i] ? d : '_')).join(' '), DW - 236, 38);
+    c.fillText(s.code.map((d, i) => (s.trouve[i] ? d : '_')).join(' '), DW - 236, 38);
     c.fillStyle = s.cle ? GOLD : 'rgba(201,180,138,.35)'; c.font = '13px Georgia'; c.textAlign = 'right';
     c.fillText(s.cle ? 'Clé dorée' : 'Inventaire vide', DW - 26, 46);
 
     if (s.msg) {
-      c.font = '16px Georgia';
+      c.font = '15px Georgia';
       const w = Math.min(DW - 40, c.measureText(s.msg).width + 40);
       c.fillStyle = 'rgba(20,10,8,.88)'; c.fillRect((DW - w) / 2, DH - 62, w, 44);
       c.strokeStyle = GOLD; c.strokeRect((DW - w) / 2 + 1, DH - 61, w - 2, 42);
@@ -1654,7 +1764,7 @@ const MUSEE = <?= $donnees ?>;
       c.fillStyle = GOLD; c.textAlign = 'center'; c.textBaseline = 'middle';
       c.font = '34px Georgia'; c.fillText('Clic ! La porte s’ouvre…', DW / 2, DH / 2 - 30);
       c.fillStyle = CREAM; c.font = 'italic 18px Georgia';
-      c.fillText('Relique secrète découverte. Entrée : retourner au musée', DW / 2, DH / 2 + 16);
+      c.fillText(depuisAccueil ? 'Bien joué ! Entrée : retourner à l\u2019accueil' : 'Relique secrète découverte. Entrée : retourner au musée', DW / 2, DH / 2 + 16);
     }
   }
 
@@ -1666,7 +1776,8 @@ const MUSEE = <?= $donnees ?>;
   window.addEventListener('keydown', e => {
     const k = touche(e);
     if (mode === 'boutique') { if (k === 'Escape') fermerBoutique(); return; }
-    if (k === 'Enter' || k === ' ') e.preventDefault();
+    const dansChamp = e.target && e.target.tagName === 'INPUT';      // laisser taper librement dans les réponses
+    if ((k === 'Enter' || k === ' ') && !dansChamp) e.preventDefault();
     if (mode === 'start') {
       if (k === 'Enter' && !e.repeat) startGame();
     } else if (mode === 'carte') {

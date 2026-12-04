@@ -4,7 +4,9 @@ services:
     container_name: musee-inventions
     ports:
       - "8080:80"
-    # Décommentez pour voir vos modifications sans reconstruire l'image
-    # volumes:
-    #   - ./:/var/www/html:ro
+    # Le dossier du projet (index.php, catalogue.php, produit.php, data/…) est servi
+    # directement : chaque fichier modifié est pris en compte au rechargement de la page,
+    # sans reconstruire l'image.
+    volumes:
+      - ./:/var/www/html
     restart: unless-stopped
