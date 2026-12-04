@@ -50,9 +50,79 @@ if (!$modeles) {
     exit('Cet article n’est plus disponible.');
 }
 
+<<<<<<< HEAD
 $fonctions = [];
 foreach ($p['functionalities'] ?? [] as $f) {
     $fonctions[$f['functionalityTitle']] = trim($f['functionalityValue']);
+=======
+// Inventions historiques exposées
+$inventions = [
+    ['id' => 'roue', 'nom' => 'La roue', 'date' => 'Vers 3500 av. J.-C.', 'inventeur' => 'Inconnu', 'lieu' => 'Mésopotamie',
+     'texte' => "D'abord utilisée par les potiers, la roue est ensuite fixée à des chariots. Elle transforme le transport, l'agriculture et la guerre, et reste à la base de presque toutes les machines."],
+    ['id' => 'boussole', 'nom' => 'La boussole', 'date' => 'Entre le IIe s. av. J.-C. et le XIe s.', 'inventeur' => 'Savants chinois', 'lieu' => 'Chine',
+     'texte' => "Une aiguille aimantée s'oriente vers le nord magnétique. D'abord employée pour la géomancie, elle devient l'outil indispensable des navigateurs et permet les grandes explorations maritimes."],
+    ['id' => 'imprimerie', 'nom' => "L'imprimerie à caractères mobiles", 'date' => 'Vers 1450', 'inventeur' => 'Johannes Gutenberg', 'lieu' => 'Mayence (Allemagne)',
+     'texte' => "Des lettres en métal réutilisables, une encre grasse et une presse inspirée des pressoirs à vin : les livres peuvent être reproduits rapidement, ce qui diffuse le savoir dans toute l'Europe."],
+    ['id' => 'lunette', 'nom' => 'La lunette astronomique', 'date' => '1608 – 1609', 'inventeur' => 'Hans Lippershey, puis Galilée', 'lieu' => 'Pays-Bas, puis Italie',
+     'texte' => "Inventée aux Pays-Bas, la lunette est perfectionnée par Galilée qui la tourne vers le ciel : il découvre les reliefs de la Lune et les satellites de Jupiter."],
+    ['id' => 'vapeur', 'nom' => 'La machine à vapeur', 'date' => '1769', 'inventeur' => 'James Watt (après Newcomen)', 'lieu' => 'Écosse',
+     'texte' => "En ajoutant un condenseur séparé à la machine de Newcomen, Watt la rend bien plus efficace. La vapeur fait tourner usines, locomotives et bateaux : c'est la révolution industrielle."],
+    ['id' => 'telephone', 'nom' => 'Le téléphone', 'date' => '1876', 'inventeur' => 'Alexander Graham Bell', 'lieu' => 'États-Unis',
+     'texte' => "Bell dépose le brevet d'un appareil qui transforme la voix en signal électrique. Pour la première fois, on peut converser à distance en temps réel."],
+    ['id' => 'ampoule', 'nom' => "L'ampoule à incandescence", 'date' => '1879', 'inventeur' => 'Thomas Edison (et Joseph Swan)', 'lieu' => 'États-Unis / Angleterre',
+     'texte' => "Un filament chauffé dans une ampoule sous vide produit une lumière durable. L'éclairage électrique entre dans les maisons et les villes."],
+    ['id' => 'avion', 'nom' => "L'avion", 'date' => '17 décembre 1903', 'inventeur' => 'Orville et Wilbur Wright', 'lieu' => 'Kitty Hawk (États-Unis)',
+     'texte' => "Le Flyer réalise le premier vol motorisé et contrôlé d'un appareil plus lourd que l'air : 12 secondes et 36 mètres qui ouvrent l'ère de l'aviation."],
+
+    // --- Reliques demandées ---
+    ['id' => 'jeux_retro', 'nom' => 'Jeux rétros', 'date' => '1970', 'inventeur' => 'Pionniers du jeu vidéo', 'lieu' => 'États-Unis',
+     'texte' => "Les premières bornes d'arcade et consoles de salon font entrer le jeu vidéo dans les foyers. Leurs pixels ont inspiré des générations de créateurs… y compris, peut-être, un certain pingouin."],
+    ['id' => 'voiture_volante', 'nom' => 'La voiture volante', 'date' => '2030', 'inventeur' => 'Tesla', 'lieu' => 'États-Unis', 'epoque' => 'futur',
+     'texte' => "Un véhicule électrique qui roule sur la route puis décolle à la verticale grâce à ses rotors carénés, pour survoler les embouteillages."],
+    ['id' => 'fusion', 'nom' => 'La fusion nucléaire', 'date' => '2036', 'inventeur' => 'Non communiqué', 'lieu' => 'Chine', 'epoque' => 'futur',
+     'texte' => "Le principe consiste à fusionner des atomes pour former de l'uranium. Ainsi, elle est réutilisée pour la fission."],
+    ['id' => 'tunnel', 'nom' => 'Le tunnel interdimensionnel', 'date' => '2045', 'inventeur' => 'Non communiqué', 'lieu' => 'France', 'epoque' => 'futur',
+     'texte' => "Un anneau de confinement ouvre un passage stable vers un univers parallèle. Les premiers voyageurs y ont découvert des villes presque identiques aux nôtres… à quelques détails près."],
+    ['id' => 'androide', 'nom' => "L'androïde ménager", 'date' => '2038', 'inventeur' => 'Non communiqué', 'lieu' => 'Chine', 'epoque' => 'futur',
+     'texte' => "Un robot humanoïde qui cuisine, range et veille sur la maison. Il apprend les habitudes de chaque membre de la famille pour anticiper leurs besoins."],
+    ['id' => 'nevergear', 'nom' => 'Le Nevergear', 'date' => '2035', 'inventeur' => 'Non communiqué', 'lieu' => 'États-Unis', 'epoque' => 'futur',
+     'texte' => "Concept dans lequel le joueur se projette dans l'univers de son jeu vidéo favori. Cependant, la défaite du joueur aura des répercussions physiques, pouvant entraîner des séquelles, voire la mort dans les cas les plus graves."],
+
+    // --- Inventions futuristes imaginaires ---
+    ['id' => 'jardin', 'nom' => 'Le jardin orbital de poche', 'date' => '2044', 'inventeur' => 'Laboratoire Hoshizora', 'lieu' => 'Japon', 'epoque' => 'futur',
+     'texte' => "Une sphère de verre où pousse un écosystème complet en miniature. Conçue pour les colonies lunaires, elle fournit oxygène et fruits à une personne."],
+    ['id' => 'babel', 'nom' => 'Le traducteur neuronal Babel', 'date' => '2041', 'inventeur' => 'Dr Elsa Marchetti', 'lieu' => 'Suisse', 'epoque' => 'futur',
+     'texte' => "Une oreillette qui traduit instantanément toutes les langues, intonations et traits d'humour compris. Les interprètes en sont devenus… nostalgiques."],
+    ['id' => 'cristal', 'nom' => 'Le cristal de mémoire', 'date' => '2043', 'inventeur' => 'Institut Nordlys', 'lieu' => 'Norvège', 'epoque' => 'futur',
+     'texte' => "Un quartz synthétique capable de stocker les souvenirs d'une vie entière. En le tenant entre ses mains, on peut les revivre comme au premier jour."],
+    ['id' => 'holo', 'nom' => 'Le compagnon holographique', 'date' => '2039', 'inventeur' => 'Studio Aurore', 'lieu' => 'Canada', 'epoque' => 'futur',
+     'texte' => "Un petit projecteur donne vie à un personnage de lumière qui converse, joue et rappelle les rendez-vous. Ressent-il vraiment quelque chose ? Les philosophes en débattent encore."],
+    ['id' => 'bottes', 'nom' => 'Les bottes antigravité', 'date' => '2046', 'inventeur' => 'Rafael Duarte', 'lieu' => 'Brésil', 'epoque' => 'futur',
+     'texte' => "Des semelles à champ magnétique inversé permettent de flotter à quelques centimètres du sol et de bondir par-dessus les obstacles."],
+    ['id' => 'nano', 'nom' => 'Les nano-médecins', 'date' => '2042', 'inventeur' => 'Centre Hanbit', 'lieu' => 'Corée du Sud', 'epoque' => 'futur',
+     'texte' => "Une gélule libère des milliers de robots microscopiques qui réparent les cellules abîmées, puis se dissolvent sans laisser de trace."],
+];
+
+$secrete = ['id' => 'pingouin', 'nom' => 'Relique secrète : le Pingouin Sauteur', 'date' => 'Époque inconnue', 'inventeur' => '???', 'lieu' => '???',
+            'texte' => "Une étrange relique venue d'une autre temporalité…", 'secret' => true];
+
+// Placement des reliques : de préférence dans les culs-de-sac (alcôves d'exposition),
+// loin du départ et éloignées les unes des autres.
+$alcoves = [];
+$autres  = [];
+for ($y = 0; $y < ROWS; $y++) {
+    for ($x = 0; $x < COLS; $x++) {
+        if ($x + $y <= 3) {
+            continue;
+        }
+        $nbMurs = substr_count(decbin($grid[$y][$x]), '1');
+        if ($nbMurs === 3) {
+            $alcoves[] = [$x, $y];
+        } else {
+            $autres[] = [$x, $y];
+        }
+    }
+>>>>>>> f6c9173110b886e9f42529432c217075114f5529
 }
 /* Retrouve un bloc technique par un mot de son titre */
 $bloc = function (string $mot) use ($fonctions): string {
@@ -336,6 +406,7 @@ const P = <?= $donnees ?>;
     return b;
   };
 
+<<<<<<< HEAD
   function image(url) {
     const zone = $('photo');
     zone.textContent = '';
@@ -344,6 +415,44 @@ const P = <?= $donnees ?>;
     img.onerror = () => { zone.textContent = 'Photo indisponible'; };
     if (url) img.src = url; else img.onerror();
     zone.appendChild(img);
+=======
+  const wrap = mk('div', {
+    position: 'relative', width: 'min(960px, 94vw)', aspectRatio: '16 / 10',
+    boxShadow: `0 0 0 4px ${INK}, 0 0 0 8px ${GOLD}, 0 0 0 11px ${GOLD_D}, 0 25px 60px rgba(0,0,0,.7)`,
+    background: '#000'
+  });
+  const canvas = mk('canvas', { display: 'block', width: '100%', height: '100%' }, wrap);
+  canvas.width = DW; canvas.height = DH;
+  const ctx = canvas.getContext('2d');
+
+  mk('div', { fontSize: '13px', color: '#b8a582', textAlign: 'center', marginTop: '22px', maxWidth: '900px', lineHeight: '1.6' }, null,
+    'Z / S : avancer / reculer · Q / D : tourner · Entrée : observer la vitrine devant vous · Échap : fermer');
+
+  const overlay = mk('div', { position: 'absolute', inset: '0', display: 'none' }, wrap);
+
+  /* =====================================================================
+   * Illustrations des inventions (réutilisées pour vitrines et cartels)
+   * ===================================================================== */
+  function drawPenguin(c, x, y, s, face = 1, t = 0) {
+    c.save(); c.translate(x, y); c.scale(s * face, s);
+    const pas = Math.sin(t) * 3;
+    c.fillStyle = '#f39c12';
+    c.beginPath(); c.ellipse(-6 + pas, 20, 6, 3, 0, 0, Math.PI * 2); c.fill();
+    c.beginPath(); c.ellipse(6 - pas, 20, 6, 3, 0, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#111';
+    c.beginPath(); c.ellipse(0, 2, 14, 19, 0, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#fff';
+    c.beginPath(); c.ellipse(3, 5, 9, 14, 0, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#111';
+    c.beginPath(); c.ellipse(-9, 4, 4, 11, 0.25, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#fff';
+    c.beginPath(); c.arc(6, -9, 3.2, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#000';
+    c.beginPath(); c.arc(7, -9, 1.5, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#f39c12';
+    c.beginPath(); c.moveTo(11, -6); c.lineTo(19, -4); c.lineTo(11, -2); c.closePath(); c.fill();
+    c.restore();
+>>>>>>> f6c9173110b886e9f42529432c217075114f5529
   }
 
   function galerie() {
@@ -484,7 +593,418 @@ const P = <?= $donnees ?>;
     window.addEventListener('keydown', e => { if (e.key === 'Escape') fermer(); });
   }
 
+<<<<<<< HEAD
   couleurs(); tailles(); galerie(); afficherPanier();
+=======
+  function drawStickFigure(c, cx, cy, ang, col) {
+    c.save(); c.translate(cx, cy); c.rotate(ang - Math.PI / 2);
+    c.strokeStyle = col; c.fillStyle = col; c.lineWidth = 2.2; c.lineCap = 'round';
+    c.beginPath(); c.arc(0, 6, 4.5, 0, Math.PI * 2); c.fill();
+    c.beginPath();
+    c.moveTo(0, 2); c.lineTo(0, -6);
+    c.moveTo(-8, 0); c.lineTo(8, 0);
+    c.moveTo(0, -6); c.lineTo(-4.5, -11);
+    c.moveTo(0, -6); c.lineTo(4.5, -11);
+    c.stroke();
+    c.restore();
+  }
+
+  function drawMinimap() {
+    const R = 82, cx = DW - R - 20, cy = R + 20, S = 12;
+    ctx.save();
+    ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.clip();
+    ctx.fillStyle = '#8c5b32'; ctx.fillRect(cx - R, cy - R, 2 * R, 2 * R);
+    const range = Math.ceil(R / S) + 1, bx = Math.floor(pl.x), by = Math.floor(pl.y);
+    ctx.fillStyle = '#3d0e16';
+    for (let ty = by - range; ty <= by + range; ty++) {
+      for (let tx = bx - range; tx <= bx + range; tx++) {
+        if (wallAt(tx, ty)) ctx.fillRect(Math.floor(cx + (tx - pl.x) * S), Math.floor(cy + (ty - pl.y) * S), S + 1, S + 1);
+      }
+    }
+    for (const r of normales) {
+      if (r.taken) continue;
+      const retro = r.id === 'jeux_retro';
+      ctx.fillStyle = retro ? `hsl(${(performance.now() / 8) % 360},100%,62%)` : (r.epoque === 'futur' ? '#7fe6ff' : GOLD);
+      ctx.beginPath(); ctx.arc(cx + (r.tx - pl.x) * S, cy + (r.ty - pl.y) * S, retro ? 5.5 + Math.sin(performance.now() / 200) : 4.5, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.fillStyle = '#4fe0b0';                                          // boutique
+    for (const r of boutiques) ctx.fillRect(cx + (r.tx - pl.x) * S - 4, cy + (r.ty - pl.y) * S - 4, 8, 8);
+    ctx.fillStyle = 'rgba(255,240,200,.18)';
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, R, pl.a - 0.58, pl.a + 0.58); ctx.closePath(); ctx.fill();
+    drawStickFigure(ctx, cx, cy, pl.a, '#fff3d6');
+    ctx.restore();
+    ctx.strokeStyle = INK; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(cx, cy, R + 2, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = GOLD; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx, cy, R + 2, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = GOLD; ctx.font = '12px Georgia'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    ctx.fillText('N', cx, cy - R - 17);
+  }
+
+  function relicInFront() {
+    let best = null, bd = Infinity;
+    for (const r of relics) {
+      if (r.taken) continue;
+      const dx = r.tx - pl.x, dy = r.ty - pl.y, d = Math.hypot(dx, dy);
+      if (d > 1.35) continue;
+      let ang = Math.atan2(dy, dx) - pl.a;
+      ang = Math.atan2(Math.sin(ang), Math.cos(ang));
+      if (Math.abs(ang) > 0.7 && d > 0.55) continue;
+      if (d < bd) { bd = d; best = r; }
+    }
+    return best;
+  }
+
+  function renderScene() {
+    render3D();
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(buf, 0, 0, DW, DH);
+    const v = ctx.createRadialGradient(DW / 2, DH / 2, DH * 0.35, DW / 2, DH / 2, DH * 0.85);
+    v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(10,4,2,.6)');
+    ctx.fillStyle = v; ctx.fillRect(0, 0, DW, DH);
+
+    if (retroGlow && retroGlow.visible) {                              // halo néon de la borne « Jeux rétros »
+      const k = DW / RW, t = performance.now() / 1000;
+      const gx = retroGlow.x * k, gy = retroGlow.y * k, rad = Math.min(DW * 0.3, Math.max(50, retroGlow.size * k * 1.1));
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 3; i++) {
+        const hue = (t * 60 + i * 120) % 360;
+        const ox = Math.cos(t * 1.5 + i * 2.1) * rad * 0.15, oy = Math.sin(t * 1.5 + i * 2.1) * rad * 0.1;
+        const gr = ctx.createRadialGradient(gx + ox, gy + oy, 0, gx + ox, gy + oy, rad);
+        gr.addColorStop(0, `hsla(${hue},100%,60%,.26)`); gr.addColorStop(1, `hsla(${hue},100%,50%,0)`);
+        ctx.fillStyle = gr; ctx.fillRect(gx - rad * 1.3, gy - rad * 1.3, rad * 2.6, rad * 2.6);
+      }
+      ctx.restore();
+    }
+
+    const vues = normales.filter(r => r.taken).length;
+    panel(18, 18, 230, 56);
+    ctx.fillStyle = '#c9b48a'; ctx.font = '11px Georgia'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.fillText('RELIQUES OBSERVÉES', 32, 28);
+    ctx.fillStyle = GOLD; ctx.font = '22px Georgia';
+    ctx.fillText(`${vues} / ${normales.length}` + (secrete.taken ? '   ★' : ''), 32, 44);
+
+    drawMinimap();
+
+    const r = relicInFront();
+    if (r) {
+      const txt = r.secret ? 'Entrée — Une minuscule figurine… étrange.' : r.produit ? `Entrée — Boutique : ${r.nom}` : `Entrée — Observer : ${r.nom}`;
+      ctx.font = '19px Georgia';
+      const w = ctx.measureText(txt).width + 48;
+      panel((DW - w) / 2, DH - 78, w, 50);
+      ctx.fillStyle = CREAM; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(txt, DW / 2, DH - 53);
+    }
+    if (toast.text && performance.now() < toast.until) {
+      ctx.font = 'italic 18px Georgia';
+      const w = ctx.measureText(toast.text).width + 48;
+      panel((DW - w) / 2, 96, w, 44);
+      ctx.fillStyle = GOLD; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(toast.text, DW / 2, 118);
+    }
+  }
+
+  function updateCounter() {
+    const vues = normales.filter(r => r.taken).length;
+    counter.textContent = `Reliques observées : ${vues} / ${normales.length}` + (secrete.taken ? '  ·  ★ Secret trouvé' : '');
+  }
+
+  /* =====================================================================
+   * Déplacements
+   * ===================================================================== */
+  const keys = new Set();
+  const RAD = 0.22;
+  function free(x, y) {
+    for (const [ox, oy] of [[-RAD, -RAD], [RAD, -RAD], [-RAD, RAD], [RAD, RAD]]) {
+      if (wallAt(Math.floor(x + ox), Math.floor(y + oy))) return false;
+    }
+    for (const r of relics) {
+      if (r.solid && !r.taken && Math.hypot(r.tx - x, r.ty - y) < RAD + 0.3) return false;
+    }
+    return true;
+  }
+  function update(dt) {
+    const rot = (keys.has('d') ? 1 : 0) - (keys.has('q') ? 1 : 0);
+    pl.a += rot * 2.4 * dt;
+    const mv = (keys.has('z') ? 1 : 0) - (keys.has('s') ? 1 : 0);
+    if (mv) {
+      const sp = 2.7 * dt * mv;
+      const nx = pl.x + Math.cos(pl.a) * sp, ny = pl.y + Math.sin(pl.a) * sp;
+      if (free(nx, pl.y)) pl.x = nx;
+      if (free(pl.x, ny)) pl.y = ny;
+    }
+  }
+
+  /* =====================================================================
+   * Écran START
+   * ===================================================================== */
+  let mode = 'start';  // start | maze | fiche | platform | boutique
+
+  function showStart() {
+    overlay.replaceChildren();
+    css(overlay, {
+      display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center',
+      background: 'radial-gradient(ellipse at center, rgba(70,22,30,.92) 0%, rgba(18,8,6,.97) 75%)', padding: '20px', boxSizing: 'border-box'
+    });
+    mk('div', { fontSize: '13px', letterSpacing: '6px', color: '#c9b48a', textTransform: 'uppercase' }, overlay, 'Bienvenue au');
+    mk('div', { fontSize: 'clamp(28px, 5vw, 50px)', letterSpacing: '6px', color: GOLD, textTransform: 'uppercase', margin: '8px 0', textShadow: '0 3px 0 #000' }, overlay, 'Musée des Inventions');
+    mk('div', { width: '220px', height: '1px', background: GOLD, margin: '6px 0 18px', boxShadow: '0 0 8px rgba(212,175,55,.6)' }, overlay);
+    mk('div', { fontStyle: 'italic', color: '#e8d9b5', maxWidth: '560px', lineHeight: '1.6', marginBottom: '26px', fontSize: '15px' }, overlay,
+      'Parcourez les galeries, retrouvez les 20 vitrines d’inventions du passé et du futur… et peut-être une relique que personne n’a jamais exposée.');
+    const b = goldButton(overlay, 'START', true);
+    b.addEventListener('click', startGame);
+    mk('div', { fontSize: '13px', color: '#b8a582', marginTop: '22px' }, overlay, '(ou appuyez sur Entrée)');
+  }
+
+  function startGame() {
+    css(overlay, { display: 'none' }); overlay.replaceChildren();
+    keys.clear();
+    mode = 'maze';
+    showToast('La visite commence. Bonne exploration !');
+  }
+
+  /* =====================================================================
+   * Boutique : la sous-page produit s'ouvre par-dessus le musée,
+   * le labyrinthe et la progression sont conservés.
+   * ===================================================================== */
+  let cadreBoutique = null, modeAvant = 'maze';
+  function ouvrirBoutique(id) {
+    if (mode !== 'maze' && mode !== 'start') return;
+    modeAvant = mode; mode = 'boutique'; keys.clear();
+    cadreBoutique = mk('iframe', { position: 'fixed', inset: '0', width: '100%', height: '100%', border: '0', zIndex: '10', background: '#1c0f0d' });
+    cadreBoutique.title = 'Boutique du musée';
+    cadreBoutique.addEventListener('load', () => cadreBoutique && cadreBoutique.contentWindow.focus());
+    cadreBoutique.src = 'produit.php?embed=1' + (id ? '&id=' + encodeURIComponent(id) : '');
+    css(document.body, { overflow: 'hidden' });
+  }
+  function fermerBoutique() {
+    if (!cadreBoutique) return;
+    cadreBoutique.remove(); cadreBoutique = null;
+    css(document.body, { overflow: '' });
+    mode = modeAvant; window.focus();
+  }
+  window.addEventListener('message', e => {
+    if (e.origin === location.origin && e.data === 'fermer-boutique') fermerBoutique();
+  });
+  const boutonBoutique = goldButton(bar, '🛍 Boutique du musée');
+  boutonBoutique.addEventListener('click', () => { boutonBoutique.blur(); ouvrirBoutique(); });
+
+  /* =====================================================================
+   * Cartel (fiche) d'une relique
+   * ===================================================================== */
+  let ficheOuverte = null, ficheAnim = 0;
+  function openFiche(r) {
+    mode = 'fiche'; ficheOuverte = r; keys.clear();
+    overlay.replaceChildren();
+    css(overlay, {
+      display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'row',
+      background: 'rgba(12,6,4,.78)', padding: '20px', boxSizing: 'border-box', textAlign: 'left'
+    });
+    const card = mk('div', {
+      display: 'flex', gap: '28px', alignItems: 'center', padding: '30px 34px', maxWidth: '720px',
+      background: 'linear-gradient(#f7f0de, #ebdfc2)', color: INK,
+      boxShadow: `0 0 0 3px ${INK}, 0 0 0 7px ${GOLD}, 0 0 0 9px ${GOLD_D}, 0 18px 40px rgba(0,0,0,.6)`
+    }, overlay);
+    const retro = r.id === 'jeux_retro', futur = r.epoque === 'futur';
+    const ill = mk('canvas', {
+      flex: '0 0 auto', width: '190px', height: '190px',
+      background: r.secret ? '#e9f3fb' : retro ? '#0b0220' : futur ? '#0a2238' : '#5a121d',
+      boxShadow: `0 0 0 3px ${INK}, 0 0 0 7px ${futur ? '#cfd8e0' : GOLD}`
+    }, card);
+    ill.width = 180; ill.height = 180;
+    const c = ill.getContext('2d');
+    let ink = futur ? '#7fe6ff' : '#f0cf62';
+    if (retro) {
+      ink = c.createLinearGradient(0, 0, 180, 180);
+      ['#ff2bd6', '#ffe14d', '#3dff8a', '#2bd9ff', '#9b5bff'].forEach((col, i) => ink.addColorStop(i / 4, col));
+      c.shadowColor = '#ff2bd6'; c.shadowBlur = 14;
+    }
+    c.fillStyle = ink; c.strokeStyle = ink; c.lineJoin = 'round'; c.lineCap = 'round';
+    ICONS[r.id](c);
+    if (retro) {                                                       // halo néon animé autour de la fiche
+      const t0 = performance.now();
+      ficheAnim = setInterval(() => {
+        const h = ((performance.now() - t0) / 8) % 360;
+        css(ill, { boxShadow: `0 0 0 3px ${INK}, 0 0 0 7px hsl(${h},100%,60%), 0 0 26px 10px hsla(${h},100%,60%,.7)` });
+        css(card, { boxShadow: `0 0 0 3px ${INK}, 0 0 0 7px hsl(${(h + 120) % 360},100%,60%), 0 0 40px 12px hsla(${(h + 120) % 360},100%,60%,.55)` });
+      }, 30);
+    }
+    const txt = mk('div', {}, card);
+    mk('div', { fontSize: '12px', textTransform: 'uppercase', letterSpacing: '3px', color: '#7a5e18', marginBottom: '6px' }, txt,
+      r.secret ? '★ Relique secrète' : (r.epoque === 'futur' ? 'Relique du futur' : 'Relique historique'));
+    mk('h2', { margin: '0 0 12px', fontSize: '26px', fontWeight: 'normal' }, txt, r.nom);
+    mk('div', { width: '60px', height: '2px', background: GOLD, marginBottom: '12px' }, txt);
+    for (const [k, v] of [['Date', r.date], ['Inventeur', r.inventeur], ['Lieu', r.lieu]]) {
+      const line = mk('div', { fontSize: '14px', marginBottom: '3px' }, txt);
+      mk('span', { fontVariant: 'small-caps', color: '#7a5e18' }, line, k + ' : ');
+      mk('span', {}, line, v);
+    }
+    mk('p', { margin: '14px 0 16px', fontSize: '15px', lineHeight: '1.55' }, txt, r.texte);
+    mk('div', { fontSize: '13px', fontStyle: 'italic', color: '#6b5a44' }, txt,
+      r.secret ? 'Entrée : entrer dans la relique et jouer · Échap : plus tard' : 'Entrée ou Échap : reprendre la visite');
+  }
+
+  function closeFiche(lancerJeu) {
+    clearInterval(ficheAnim);
+    const r = ficheOuverte;
+    ficheOuverte = null;
+    if (r.secret && lancerJeu) { startPlatform(); return; }
+    if (!r.secret) {
+      r.taken = true;
+      if (normales.every(n => n.taken)) {
+        showToast(secrete.taken ? 'Visite complète, même la relique secrète !' : 'Toutes les inventions observées… mais un secret demeure peut-être.', 5);
+      } else {
+        showToast(`« ${r.nom} » ajoutée à votre carnet de visite.`);
+      }
+    }
+    css(overlay, { display: 'none' }); overlay.replaceChildren();
+    mode = 'maze';
+    updateCounter();
+  }
+
+  /* =====================================================================
+   * Jeu de plateforme secret : le pingouin
+   * ===================================================================== */
+  const LEVEL_W = 3000, GROUND = DH - 50;
+  const platforms = [
+    [0, GROUND, 620, 50], [740, GROUND, 480, 50], [1350, GROUND, 380, 50], [1860, GROUND, 300, 50], [2300, GROUND, 700, 50],
+    [430, GROUND - 100, 120, 18], [900, GROUND - 90, 120, 18], [1070, GROUND - 170, 110, 18],
+    [1460, GROUND - 110, 120, 18], [1620, GROUND - 190, 100, 18], [1990, GROUND - 100, 100, 18],
+    [2140, GROUND - 160, 110, 18], [2480, GROUND - 90, 130, 18]
+  ].map(([x, y, w, h]) => ({ x, y, w, h }));
+  const FLAG_X = 2860;
+  const snow = Array.from({ length: 90 }, () => ({ x: Math.random() * LEVEL_W, y: Math.random() * DH, v: 0.4 + Math.random() * 0.8 }));
+  const pg = { x: 60, y: GROUND - 40, w: 28, h: 40, vx: 0, vy: 0, ground: false, face: 1, t: 0 };
+  let pctx = null, acc = 0, chutes = 0, gagne = false, jumpQueued = false;
+
+  const resetPenguin = () => Object.assign(pg, { x: 60, y: GROUND - 40, vx: 0, vy: 0, ground: false, face: 1 });
+
+  function startPlatform() {
+    mode = 'platform'; gagne = false; chutes = 0; keys.clear(); jumpQueued = false; acc = 0; resetPenguin();
+    overlay.replaceChildren();
+    css(overlay, { display: 'block', background: '#000', padding: '0' });
+    const pc = mk('canvas', { display: 'block', width: '100%', height: '100%' }, overlay);
+    pc.width = DW; pc.height = DH;
+    pctx = pc.getContext('2d');
+  }
+
+  function stopPlatform(reussi) {
+    if (reussi) { secrete.taken = true; showToast('★ Relique secrète découverte !', 5); }
+    css(overlay, { display: 'none' }); overlay.replaceChildren();
+    mode = 'maze'; keys.clear();
+    updateCounter();
+  }
+
+  const hit = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+
+  function platformStep() {
+    if (gagne) return;
+    const gauche = keys.has('q'), droite = keys.has('d');
+    pg.vx = (droite ? 4.5 : 0) - (gauche ? 4.5 : 0);
+    if (pg.vx) { pg.face = pg.vx > 0 ? 1 : -1; pg.t += 0.35; }
+    if (jumpQueued && pg.ground) pg.vy = -12;
+    jumpQueued = false;
+    pg.vy = Math.min(pg.vy + 0.55, 14);
+    pg.x = Math.max(0, Math.min(LEVEL_W - pg.w, pg.x + pg.vx));
+    for (const p of platforms) if (hit(pg, p)) pg.x = pg.vx > 0 ? p.x - pg.w : p.x + p.w;
+    pg.y += pg.vy; pg.ground = false;
+    for (const p of platforms) {
+      if (!hit(pg, p)) continue;
+      if (pg.vy > 0) { pg.y = p.y - pg.h; pg.ground = true; } else pg.y = p.y + p.h;
+      pg.vy = 0;
+    }
+    if (pg.y > DH + 60) { chutes++; resetPenguin(); }
+    if (pg.x + pg.w > FLAG_X) gagne = true;
+    for (const s of snow) { s.y += s.v; if (s.y > DH) { s.y = -4; s.x = Math.random() * LEVEL_W; } }
+  }
+
+  function platformRender() {
+    const c = pctx;
+    const cam = Math.max(0, Math.min(LEVEL_W - DW, pg.x - DW / 3));
+    const sky = c.createLinearGradient(0, 0, 0, DH);
+    sky.addColorStop(0, '#7fb0d8'); sky.addColorStop(1, '#e6f2fb');
+    c.fillStyle = sky; c.fillRect(0, 0, DW, DH);
+    c.fillStyle = 'rgba(255,255,255,.55)';                             // icebergs lointains (parallaxe)
+    for (let i = 0; i < 8; i++) {
+      const bx = i * 420 - (cam * 0.3) % 420;
+      c.beginPath(); c.moveTo(bx, GROUND); c.lineTo(bx + 90, GROUND - 160 - (i % 3) * 30); c.lineTo(bx + 200, GROUND); c.fill();
+    }
+    c.save(); c.translate(-cam, 0);
+    c.fillStyle = '#ffffff';
+    for (const s of snow) { c.beginPath(); c.arc(s.x, s.y, 2.2, 0, Math.PI * 2); c.fill(); }
+    for (const p of platforms) {
+      c.fillStyle = '#f7fcff'; c.fillRect(p.x, p.y, p.w, p.h);
+      c.fillStyle = '#bfe0f5'; c.fillRect(p.x, p.y + 6, p.w, p.h - 6);
+      c.strokeStyle = '#3d6f99'; c.lineWidth = 2; c.strokeRect(p.x + 1, p.y + 1, p.w - 2, p.h - 2);
+    }
+    c.fillStyle = INK; c.fillRect(FLAG_X, GROUND - 130, 5, 130);
+    c.fillStyle = GOLD;
+    c.beginPath(); c.moveTo(FLAG_X + 5, GROUND - 130); c.lineTo(FLAG_X + 58, GROUND - 112); c.lineTo(FLAG_X + 5, GROUND - 94); c.closePath(); c.fill();
+    drawPenguin(c, pg.x + pg.w / 2, pg.y + 18, 1, pg.face, pg.ground ? pg.t : 0);
+    c.restore();
+
+    c.fillStyle = 'rgba(20,10,8,.8)'; c.fillRect(14, 14, 470, 58);
+    c.strokeStyle = GOLD; c.lineWidth = 2; c.strokeRect(15, 15, 468, 56);
+    c.fillStyle = GOLD; c.font = '17px Georgia'; c.textAlign = 'left'; c.textBaseline = 'top';
+    c.fillText('★ Relique secrète — Le Pingouin Sauteur', 28, 22);
+    c.fillStyle = CREAM; c.font = '13px Georgia';
+    c.fillText('Q / D : avancer · Z ou Espace : sauter · Échap : quitter', 28, 48);
+    c.fillStyle = INK; c.textAlign = 'right'; c.font = '15px Georgia'; c.fillText(`Chutes : ${chutes}`, DW - 20, 22);
+
+    if (gagne) {
+      c.fillStyle = 'rgba(20,10,8,.82)'; c.fillRect(0, 0, DW, DH);
+      c.fillStyle = GOLD; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.font = '34px Georgia'; c.fillText('Bravo, le pingouin a atteint le drapeau !', DW / 2, DH / 2 - 30);
+      c.fillStyle = CREAM; c.font = 'italic 18px Georgia';
+      c.fillText('Relique secrète découverte. Entrée : retourner au musée', DW / 2, DH / 2 + 16);
+    }
+  }
+
+  /* =====================================================================
+   * Clavier et boucle principale
+   * ===================================================================== */
+  // Commandes ZQSD (clavier AZERTY) ; minuscules pour fonctionner aussi avec Verr. Maj
+  const touche = e => (e.key.length === 1 ? e.key.toLowerCase() : e.key);
+  window.addEventListener('keydown', e => {
+    const k = touche(e);
+    if (mode === 'boutique') { if (k === 'Escape') fermerBoutique(); return; }
+    if (k === 'Enter' || k === ' ') e.preventDefault();
+    if (mode === 'start') {
+      if (k === 'Enter' && !e.repeat) startGame();
+    } else if (mode === 'maze') {
+      if (k === 'Enter') { if (!e.repeat) { const r = relicInFront(); if (r) { if (r.produit) ouvrirBoutique(r.produit); else openFiche(r); } } }
+      else keys.add(k);
+    } else if (mode === 'fiche') {
+      if (e.repeat) return;
+      if (k === 'Enter') closeFiche(true);
+      else if (k === 'Escape') closeFiche(false);
+    } else if (mode === 'platform') {
+      if (gagne) { if (k === 'Enter' && !e.repeat) stopPlatform(true); return; }
+      if (k === 'Escape') { stopPlatform(false); return; }
+      if ((k === 'z' || k === ' ') && !e.repeat) jumpQueued = true;
+      keys.add(k);
+    }
+  });
+  window.addEventListener('keyup', e => keys.delete(touche(e)));
+  window.addEventListener('blur', () => keys.clear());
+
+  let last = performance.now();
+  function frame(now) {
+    const ms = Math.min(100, now - last); last = now;
+    if (mode === 'maze') {
+      update(ms / 1000);
+      renderScene();
+    } else if (mode === 'platform') {
+      acc += ms;
+      while (acc >= 1000 / 60) { platformStep(); acc -= 1000 / 60; }
+      platformRender();
+    }
+    requestAnimationFrame(frame);
+  }
+
+  updateCounter();
+  renderScene();       // décor visible derrière l'écran START
+  showStart();
+  requestAnimationFrame(frame);
+>>>>>>> f6c9173110b886e9f42529432c217075114f5529
 })();
 </script>
 </body>

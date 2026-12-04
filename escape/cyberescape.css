@@ -1,0 +1,18 @@
+.ce-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.85); display: flex; align-items: center; justify-content: center; z-index: 1000; font-family: "Courier New", monospace; }
+.ce-overlay[hidden] { display: none; }
+.ce-fenetre { position: relative; background: #0b1410; color: #39ff88; border: 2px solid #39ff88; border-radius: 8px; padding: 24px 28px; width: min(560px, 92vw); max-height: 90vh; overflow: auto; box-shadow: 0 0 24px rgba(57,255,136,.35); }
+.ce-intro { color: #ff5c5c; margin: 0 0 12px; animation: ce-blink 1.4s infinite; }
+.ce-progress { opacity: .7; margin: 0; }
+.ce-fenetre h2 { margin: 6px 0 12px; font-size: 1.2rem; }
+.ce-code { display: inline-block; font-size: 1.4rem; letter-spacing: 4px; background: #000; padding: 6px 12px; border: 1px dashed #39ff88; max-width: 100%; word-break: break-word; }
+#ce-reponse { width: 100%; box-sizing: border-box; background: #000; color: #39ff88; border: 1px solid #39ff88; padding: 10px; font: inherit; margin-top: 10px; }
+.ce-boutons { display: flex; gap: 10px; margin-top: 12px; }
+.ce-fenetre button { background: #39ff88; color: #000; border: 0; padding: 9px 16px; font: inherit; cursor: pointer; border-radius: 4px; }
+.ce-fenetre button.ce-secondaire { background: transparent; color: #39ff88; border: 1px solid #39ff88; }
+.ce-fermer { position: absolute; top: 8px; right: 10px; padding: 2px 10px !important; }
+.ce-message { min-height: 1.4em; margin-top: 10px; }
+.ce-erreur { color: #ff5c5c; }
+@keyframes ce-blink { 50% { opacity: .4; } }
+.ce-niveaux { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+.ce-niveaux button { text-align: left; padding: 12px 16px; font-size: 1.05rem; }
+.ce-niveaux small { display: block; opacity: .75; font-size: .8rem; margin-top: 2px; }
