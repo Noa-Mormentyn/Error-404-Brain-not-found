@@ -7,57 +7,41 @@
  * Aucun fichier CSS : tout le style est appliqué depuis JavaScript.
  */
 declare(strict_types=1);
-require __DIR__ . '/catalogue.php';
+require 'catalogue.php';
 
-$catalogue = chargerCatalogue();
-if (!$catalogue) {
-    exit('Aucun article : placez les fichiers JSON dans le dossier data/.');
-}
-$id = (string) ($_GET['id'] ?? '');
-if (!isset($catalogue[$id])) {
-    $id = (string) array_key_first($catalogue);
-}
-$p = $catalogue[$id];
-$profil = profilProduit($p);
-$embarque = isset($_GET['embed']);   // ouvert par-dessus le labyrinthe
+const COLS = 25;
+const ROWS = 17;
 
-$e = fn($s): string => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
+// Murs de chaque case : 1 = Nord, 2 = Est, 4 = Sud, 8 = Ouest (15 = case fermée)
+$grid    = array_fill(0, ROWS, array_fill(0, COLS, 15));
+$visited = array_fill(0, ROWS, array_fill(0, COLS, false));
 
-/* ---------- Données communes, simplifiées pour le JavaScript ---------- */
-$modeles = [];
-foreach ($p['models'] as $m) {
-    if (empty($m['isModelAvailable'])) {
-        continue;                                   // coloris en fin de vie : non proposé
+// Algorithme du « recursive backtracker » (version itérative avec pile)
+$dirs  = [[0, -1, 1, 4], [1, 0, 2, 8], [0, 1, 4, 1], [-1, 0, 8, 2]];
+$stack = [[0, 0]];
+$visited[0][0] = true;
+
+while ($stack) {
+    [$x, $y] = end($stack);
+    $voisins = [];
+    foreach ($dirs as [$dx, $dy, $mur, $murOppose]) {
+        $nx = $x + $dx;
+        $ny = $y + $dy;
+        if ($nx >= 0 && $nx < COLS && $ny >= 0 && $ny < ROWS && !$visited[$ny][$nx]) {
+            $voisins[] = [$nx, $ny, $mur, $murOppose];
+        }
     }
-    $tailles = [];
-    foreach ($m['skus'] as $s) {
-        $fin = $s['discountEndDate'] ?? null;
-        $tailles[] = [
-            'taille' => $s['size'],
-            'prix'   => (float) $s['price'],
-            'avant'  => $s['previousPrice'] ?? ($s['informativePrices'][0]['value'] ?? null),
-            'dispo'  => !empty($s['availability']),
-            'finPromo' => $fin ? date('d/m/Y', strtotime($fin)) : null,
-        ];
+    if (!$voisins) {
+        array_pop($stack);
+        continue;
     }
-    $modeles[] = [
-        'nom'     => $m['webLabel'],
-        'couleur' => $m['colors'][0]['colorLabel'] ?? '',
-        'hexa'    => $m['colors'][0]['colorHexa'] ?? '#888888',
-        'compo'   => $m['composition'] ?? '',
-        'images'  => array_column($m['medias']['images']['product'] ?? [], 'url'),
-        'tailles' => $tailles,
-    ];
-}
-if (!$modeles) {
-    exit('Cet article n’est plus disponible.');
+    [$nx, $ny, $mur, $murOppose] = $voisins[random_int(0, count($voisins) - 1)];
+    $grid[$y][$x]   &= ~$mur;
+    $grid[$ny][$nx] &= ~$murOppose;
+    $visited[$ny][$nx] = true;
+    $stack[] = [$nx, $ny];
 }
 
-<<<<<<< HEAD
-$fonctions = [];
-foreach ($p['functionalities'] ?? [] as $f) {
-    $fonctions[$f['functionalityTitle']] = trim($f['functionalityValue']);
-=======
 // Inventions historiques exposées
 $inventions = [
     ['id' => 'roue', 'nom' => 'La roue', 'date' => 'Vers 3500 av. J.-C.', 'inventeur' => 'Inconnu', 'lieu' => 'Mésopotamie',
@@ -106,8 +90,12 @@ $inventions = [
      'texte' => "Une gélule libère des milliers de robots microscopiques qui réparent les cellules abîmées, puis se dissolvent sans laisser de trace."],
 ];
 
-$secrete = ['id' => 'pingouin', 'nom' => 'Relique secrète : le Pingouin Sauteur', 'date' => 'Époque inconnue', 'inventeur' => '???', 'lieu' => '???',
-            'texte' => "Une étrange relique venue d'une autre temporalité…", 'secret' => true];
+$secretes = [
+    ['id' => 'pingouin', 'nom' => 'Relique secrète : le Pingouin Sauteur', 'date' => 'Époque inconnue', 'inventeur' => '???', 'lieu' => '???',
+     'texte' => "Une étrange relique venue d'une autre temporalité…", 'secret' => true, 'jeu' => 'pingouin'],
+    ['id' => 'escape', 'nom' => 'Relique secrète : la Salle Close', 'date' => 'Époque inconnue', 'inventeur' => '???', 'lieu' => '???',
+     'texte' => "Un minuscule coffret verrouillé. Dès qu'on l'effleure, les murs du musée semblent se refermer tout autour…", 'secret' => true, 'jeu' => 'escape'],
+];
 
 // Placement des reliques : de préférence dans les culs-de-sac (alcôves d'exposition),
 // loin du départ et éloignées les unes des autres.
@@ -125,26 +113,31 @@ for ($y = 0; $y < ROWS; $y++) {
             $autres[] = [$x, $y];
         }
     }
->>>>>>> f6c9173110b886e9f42529432c217075114f5529
 }
-/* Retrouve un bloc technique par un mot de son titre */
-$bloc = function (string $mot) use ($fonctions): string {
-    foreach ($fonctions as $titre => $texte) {
-        if (mb_stripos($titre, $mot) !== false) {
-            return $texte;
+shuffle($alcoves);
+shuffle($autres);
+$cases = array_merge($alcoves, $autres);
+
+$aPlacer = array_merge($inventions, $secretes);
+$reliques = [];
+foreach ([5, 4, 3, 2, 0] as $ecartMin) {
+    foreach ($cases as [$x, $y]) {
+        if (count($reliques) >= count($aPlacer)) {
+            break 2;
+        }
+        $ok = true;
+        foreach ($reliques as $r) {
+            if (($r['x'] === $x && $r['y'] === $y) || abs($r['x'] - $x) + abs($r['y'] - $y) < $ecartMin) {
+                $ok = false;
+                break;
+            }
+        }
+        if ($ok) {
+            // « solide » : la vitrine bloque le passage (seulement dans une alcôve, pour ne jamais boucher un couloir)
+            $solide = substr_count(decbin($grid[$y][$x]), '1') === 3;
+            $reliques[] = array_merge($aPlacer[count($reliques)], ['x' => $x, 'y' => $y, 'solide' => $solide]);
         }
     }
-    return '';
-};
-
-/* Guide des tailles et poids par taille, extraits du texte du JSON */
-preg_match_all('/^\s*(X{0,2}[SL]|M)\s*:\s*(\d{3})\s*-\s*(\d{3})\s*cm/mu', $bloc('TAILLE'), $mt, PREG_SET_ORDER);
-$guide = array_map(fn($x) => ['taille' => $x[1], 'min' => (int) $x[2], 'max' => (int) $x[3]], $mt);
-
-preg_match_all('/^\s*(X{0,2}[SL]|M)\s*:\s*(\d+,\d+)\s*kg/miu', $bloc('POIDS DU VELO'), $mp, PREG_SET_ORDER);
-$poids = [];
-foreach ($mp as $x) {
-    $poids[$x[1]] = $x[2] . ' kg';
 }
 
 // Boutique du musée : une vitrine par article de data/*.json, près de l'entrée
@@ -172,15 +165,9 @@ foreach (chargerCatalogue() as $idProduit => $p) {
 }
 
 $donnees = json_encode(
-    ['id' => $id, 'profil' => $profil, 'modeles' => $modeles, 'guide' => $guide, 'poids' => $poids, 'mesures' => (object) $mesures],
+    ['cols' => COLS, 'rows' => ROWS, 'grid' => $grid, 'relics' => $reliques],
     JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT
 );
-
-$nom = $p['webLabel'];
-$note = $p['reviews']['notation'] ?? null;
-$nbAvis = $p['reviews']['count'] ?? 0;
-$co2 = $p['climateImpactKgCO2e']['total'] ?? null;
-$suffixe = $embarque ? '&embed=1' : '';
 ?>
 <!DOCTYPE html>
 <html lang="fr">
@@ -245,7 +232,8 @@ const MUSEE = <?= $donnees ?>;
   });
   const normales = relics.filter(r => !r.secret && !r.produit);
   const boutiques = relics.filter(r => r.produit);   // vitrines de la boutique (hors compteur)
-  const secrete = relics.find(r => r.secret);
+  const secretes = relics.filter(r => r.secret);                    // reliques secrètes (pingouin, salle close)
+  const nbSecrets = () => secretes.filter(r => r.taken).length;
 
   const pl = { x: 1.5, y: 1.5, a: (grid[0][0] & 2) ? Math.PI / 2 : 0 };
 
@@ -279,17 +267,9 @@ const MUSEE = <?= $donnees ?>;
     b.addEventListener('mouseleave', () => css(b, { background: 'rgba(20,10,8,.6)', color: GOLD }));
     return b;
   };
+  goldButton(bar, '↻ Nouveau labyrinthe').addEventListener('click', () => location.reload());
+  const counter = mk('span', { fontSize: '15px', color: '#e8d9b5' }, bar);
 
-<<<<<<< HEAD
-  function image(url) {
-    const zone = $('photo');
-    zone.textContent = '';
-    const img = new Image();
-    img.alt = modele.nom;
-    img.onerror = () => { zone.textContent = 'Photo indisponible'; };
-    if (url) img.src = url; else img.onerror();
-    zone.appendChild(img);
-=======
   const wrap = mk('div', {
     position: 'relative', width: 'min(960px, 94vw)', aspectRatio: '16 / 10',
     boxShadow: `0 0 0 4px ${INK}, 0 0 0 8px ${GOLD}, 0 0 0 11px ${GOLD_D}, 0 25px 60px rgba(0,0,0,.7)`,
@@ -300,7 +280,8 @@ const MUSEE = <?= $donnees ?>;
   const ctx = canvas.getContext('2d');
 
   mk('div', { fontSize: '13px', color: '#b8a582', textAlign: 'center', marginTop: '22px', maxWidth: '900px', lineHeight: '1.6' }, null,
-    'Z / S : avancer / reculer · Q / D : tourner · Entrée : observer la vitrine devant vous · Échap : fermer');
+    'Z / S : avancer / reculer · Q / D : tourner · Entrée : observer la vitrine devant vous · E : carte du musée · Échap : fermer');
+  mk('div', { fontSize: '11px', color: '#7d6d55', marginTop: '6px' }, null, 'Version 6 — carte E, reliques secrètes, victoire');
 
   const overlay = mk('div', { position: 'absolute', inset: '0', display: 'none' }, wrap);
 
@@ -326,150 +307,582 @@ const MUSEE = <?= $donnees ?>;
     c.fillStyle = '#f39c12';
     c.beginPath(); c.moveTo(11, -6); c.lineTo(19, -4); c.lineTo(11, -2); c.closePath(); c.fill();
     c.restore();
->>>>>>> f6c9173110b886e9f42529432c217075114f5529
   }
 
-  function galerie() {
-    const v = $('vignettes');
-    v.textContent = '';
-    image(modele.images[0]);
-    modele.images.slice(0, 5).forEach((url, i) => {
-      const b = bouton(v, '', false, () => image(url));
-      b.setAttribute('aria-label', 'Photo ' + (i + 1));
-      const img = new Image(); img.src = url; img.alt = ''; b.appendChild(img);
-    });
-  }
+  // Chaque icône dessine dans un carré de 180 × 180 avec la couleur courante
+  const ICONS = {
+    roue(c) {
+      c.beginPath(); c.arc(90, 90, 62, 0, Math.PI * 2); c.lineWidth = 8; c.stroke();
+      c.lineWidth = 4; c.beginPath();
+      for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; c.moveTo(90, 90); c.lineTo(90 + Math.cos(a) * 58, 90 + Math.sin(a) * 58); }
+      c.stroke(); c.beginPath(); c.arc(90, 90, 11, 0, Math.PI * 2); c.fill();
+    },
+    boussole(c) {
+      c.lineWidth = 5; c.beginPath(); c.arc(90, 90, 64, 0, Math.PI * 2); c.stroke();
+      c.lineWidth = 1.5; c.beginPath(); c.arc(90, 90, 50, 0, Math.PI * 2); c.stroke();
+      c.font = 'bold 15px Georgia'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillText('N', 90, 34); c.fillText('S', 90, 146); c.fillText('E', 146, 90); c.fillText('O', 34, 90);
+      c.beginPath(); c.moveTo(90, 46); c.lineTo(100, 90); c.lineTo(80, 90); c.closePath(); c.fill();
+      c.lineWidth = 2; c.beginPath(); c.moveTo(90, 134); c.lineTo(100, 90); c.lineTo(80, 90); c.closePath(); c.stroke();
+      c.beginPath(); c.arc(90, 90, 4, 0, Math.PI * 2); c.fill();
+    },
+    imprimerie(c) {
+      c.lineWidth = 5;
+      c.strokeRect(36, 22, 108, 14); c.strokeRect(30, 146, 120, 14);
+      c.beginPath(); c.moveTo(44, 36); c.lineTo(44, 146); c.moveTo(136, 36); c.lineTo(136, 146); c.stroke();
+      c.lineWidth = 3; c.beginPath(); c.moveTo(90, 36);
+      for (let i = 0; i < 6; i++) c.lineTo(i % 2 ? 84 : 96, 42 + i * 8);
+      c.lineTo(90, 92); c.moveTo(60, 60); c.lineTo(120, 60); c.stroke();
+      c.fillRect(58, 92, 64, 10);
+      c.lineWidth = 2; c.strokeRect(54, 112, 72, 30);
+      c.beginPath(); for (let i = 0; i < 4; i++) { c.moveTo(60, 119 + i * 6); c.lineTo(i === 3 ? 100 : 120, 119 + i * 6); } c.stroke();
+    },
+    lunette(c) {
+      c.save(); c.translate(90, 72); c.rotate(-0.45);
+      c.lineWidth = 4;
+      c.beginPath(); c.moveTo(-70, -9); c.lineTo(60, -14); c.lineTo(60, 14); c.lineTo(-70, 9); c.closePath(); c.stroke();
+      c.fillRect(56, -17, 10, 34); c.fillRect(-76, -8, 8, 16);
+      c.beginPath(); c.moveTo(-20, -11); c.lineTo(-20, 11); c.moveTo(20, -12); c.lineTo(20, 12); c.stroke();
+      c.restore();
+      c.lineWidth = 4; c.beginPath();
+      c.moveTo(90, 78); c.lineTo(55, 160); c.moveTo(90, 78); c.lineTo(125, 160); c.moveTo(90, 78); c.lineTo(92, 162); c.stroke();
+    },
+    vapeur(c) {
+      c.lineWidth = 4;
+      c.strokeRect(30, 70, 90, 50); c.fillRect(48, 40, 16, 30);
+      c.beginPath(); c.arc(140, 120, 26, 0, Math.PI * 2); c.stroke();
+      c.beginPath(); c.arc(140, 120, 5, 0, Math.PI * 2); c.fill();
+      c.beginPath(); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; c.moveTo(140, 120); c.lineTo(140 + Math.cos(a) * 24, 120 + Math.sin(a) * 24); } c.stroke();
+      c.strokeRect(84, 82, 30, 14); c.beginPath(); c.moveTo(114, 89); c.lineTo(140, 108); c.stroke();
+      c.fillRect(20, 120, 150, 8);
+      c.lineWidth = 3;
+      [[56, 28, 9], [68, 16, 11], [84, 8, 8]].forEach(([x, y, r]) => { c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.stroke(); });
+    },
+    telephone(c) {
+      c.lineWidth = 4;
+      c.beginPath(); c.ellipse(78, 152, 36, 10, 0, 0, Math.PI * 2); c.fill();
+      c.fillRect(73, 50, 10, 100);
+      c.beginPath(); c.moveTo(66, 26); c.lineTo(90, 26); c.lineTo(84, 50); c.lineTo(72, 50); c.closePath(); c.fill();
+      c.fillRect(126, 56, 12, 46); c.fillRect(122, 52, 20, 8);
+      c.beginPath(); c.moveTo(118, 70); c.lineTo(88, 70); c.stroke();
+      c.lineWidth = 2.5; c.beginPath(); c.moveTo(132, 102);
+      c.bezierCurveTo(140, 140, 120, 160, 100, 152); c.stroke();
+    },
+    ampoule(c) {
+      c.lineWidth = 4;
+      c.beginPath(); c.arc(90, 70, 40, Math.PI * 0.78, Math.PI * 2.22); c.lineTo(104, 122); c.lineTo(76, 122); c.closePath(); c.stroke();
+      c.beginPath(); for (let i = 0; i < 4; i++) { c.moveTo(74, 128 + i * 7); c.lineTo(106, 128 + i * 7); } c.stroke();
+      c.beginPath(); c.moveTo(84, 154); c.lineTo(96, 154); c.stroke();
+      c.lineWidth = 2; c.beginPath(); c.moveTo(82, 120); c.lineTo(82, 72);
+      for (let i = 0; i < 5; i++) c.lineTo(82 + (i + 1) * 3.2, i % 2 ? 72 : 62);
+      c.lineTo(98, 72); c.lineTo(98, 120); c.stroke();
+      c.lineWidth = 3; c.beginPath();
+      for (let i = 0; i < 7; i++) { const a = Math.PI + i * Math.PI / 6; c.moveTo(90 + Math.cos(a) * 52, 70 + Math.sin(a) * 52); c.lineTo(90 + Math.cos(a) * 66, 70 + Math.sin(a) * 66); }
+      c.stroke();
+    },
+    avion(c) {
+      c.lineWidth = 4;
+      c.fillRect(20, 62, 140, 9); c.fillRect(20, 102, 140, 9);
+      c.beginPath(); for (const x of [34, 62, 118, 146]) { c.moveTo(x, 71); c.lineTo(x, 102); } c.stroke();
+      c.lineWidth = 2; c.beginPath(); c.moveTo(34, 71); c.lineTo(62, 102); c.moveTo(146, 71); c.lineTo(118, 102); c.stroke();
+      c.lineWidth = 5; c.beginPath(); c.moveTo(90, 40); c.lineTo(90, 160); c.stroke();
+      c.fillRect(70, 150, 40, 7);
+      c.lineWidth = 4; c.beginPath(); c.moveTo(70, 34); c.lineTo(110, 34); c.stroke();
+      c.beginPath(); c.arc(90, 34, 4, 0, Math.PI * 2); c.fill();
+    },
+    pingouin(c) { drawPenguin(c, 90, 90, 2.6); },
+    escape(c) {                                                        // porte verrouillée
+      c.lineWidth = 6; c.strokeRect(46, 18, 88, 150);
+      c.lineWidth = 3; c.strokeRect(58, 32, 64, 50); c.strokeRect(58, 94, 64, 60);
+      c.beginPath(); c.arc(90, 112, 9, 0, Math.PI * 2); c.fill();
+      c.beginPath(); c.moveTo(85, 116); c.lineTo(80, 134); c.lineTo(100, 134); c.lineTo(95, 116); c.closePath(); c.fill();
+      c.font = 'bold 22px Georgia'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('? ? ? ?', 90, 57);
+    },
+    chaussette(c) {
+      c.lineWidth = 6; c.beginPath(); c.moveTo(68, 24); c.lineTo(116, 24); c.lineTo(116, 98);
+      c.quadraticCurveTo(116, 118, 98, 128); c.lineTo(68, 150); c.quadraticCurveTo(38, 164, 32, 138);
+      c.quadraticCurveTo(30, 122, 52, 110); c.lineTo(68, 96); c.closePath(); c.stroke();
+      c.lineWidth = 4; c.beginPath(); c.moveTo(68, 44); c.lineTo(116, 44); c.moveTo(68, 58); c.lineTo(116, 58); c.stroke();
+    },
+    velo(c) {
+      c.lineWidth = 5;
+      for (const x of [44, 136]) { c.beginPath(); c.arc(x, 118, 34, 0, Math.PI * 2); c.stroke(); }
+      c.beginPath(); c.moveTo(44, 118); c.lineTo(74, 70); c.lineTo(122, 70); c.lineTo(90, 118); c.closePath();
+      c.moveTo(90, 118); c.lineTo(68, 56); c.moveTo(56, 56); c.lineTo(80, 56);
+      c.moveTo(136, 118); c.lineTo(116, 50); c.lineTo(134, 48); c.quadraticCurveTo(146, 58, 134, 68); c.stroke();
+    },
 
-  function couleurs() {
-    const zone = $('couleurs');
-    zone.textContent = '';
-    P.modeles.forEach(m => {
-      const b = bouton(zone, '', m === modele, () => {
-        const t = taille && taille.taille;
-        modele = m;
-        taille = m.tailles.find(x => x.taille === t && x.dispo) || null;
-        couleurs(); tailles(); galerie();
-      });
-      b.className = 'pastille';
-      b.style.background = m.hexa;
-      b.setAttribute('aria-label', m.couleur);
-      b.title = m.couleur;
-    });
-    $('nomCouleur').textContent = 'Coloris : ' + modele.couleur;
-    if ($('compo')) $('compo').textContent = modele.compo;
-  }
-
-  function tailles() {
-    const zone = $('tailles');
-    zone.textContent = '';
-    modele.tailles.forEach(t => {
-      const b = bouton(zone, t.taille, t === taille, () => { taille = t; $('conseilTaille').textContent = ''; tailles(); });
-      b.disabled = !t.dispo;
-    });
-    barre();
-  }
-
-  function barre() {
-    const s = taille || modele.tailles.find(t => t.dispo) || modele.tailles[0];
-    const prix = $('prix');
-    prix.textContent = euros(s.prix * lots);
-    if (s.avant && s.avant > s.prix) {
-      const ancien = document.createElement('s');
-      ancien.textContent = euros(s.avant * lots);
-      prix.appendChild(ancien);
+    jeux_retro(c) {                                                    // borne d'arcade
+      c.lineWidth = 5;
+      c.beginPath(); c.moveTo(50, 20); c.lineTo(130, 20); c.lineTo(136, 60); c.lineTo(126, 100); c.lineTo(140, 112);
+      c.lineTo(140, 166); c.lineTo(40, 166); c.lineTo(40, 112); c.lineTo(54, 100); c.lineTo(44, 60); c.closePath(); c.stroke();
+      c.strokeRect(60, 36, 60, 46);                                    // écran
+      c.lineWidth = 3;
+      for (const [x, y] of [[72, 48], [80, 48], [88, 48], [96, 56], [104, 64], [76, 70], [84, 70]]) c.fillRect(x, y, 6, 6); // pixels
+      c.beginPath(); c.moveTo(48, 112); c.lineTo(132, 112); c.stroke();
+      c.beginPath(); c.moveTo(70, 108); c.lineTo(70, 92); c.stroke();  // joystick
+      c.beginPath(); c.arc(70, 90, 6, 0, Math.PI * 2); c.fill();
+      for (const x of [100, 114]) { c.beginPath(); c.arc(x, 104, 5, 0, Math.PI * 2); c.fill(); }
+      c.lineWidth = 2; c.strokeRect(64, 130, 52, 20);
+      c.font = 'bold 13px Georgia'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('1UP', 90, 140);
+    },
+    voiture_volante(c) {
+      c.lineWidth = 4;
+      c.beginPath(); c.moveTo(24, 112); c.quadraticCurveTo(30, 92, 56, 90); c.lineTo(72, 70); c.lineTo(116, 70);
+      c.lineTo(136, 90); c.quadraticCurveTo(158, 92, 158, 112); c.closePath(); c.stroke();
+      c.beginPath(); c.moveTo(80, 76); c.lineTo(80, 90); c.moveTo(78, 90); c.lineTo(132, 90); c.stroke();
+      c.beginPath(); c.moveTo(60, 70); c.lineTo(60, 48); c.moveTo(124, 70); c.lineTo(124, 48); c.stroke();
+      c.beginPath(); c.ellipse(60, 46, 26, 5, 0, 0, Math.PI * 2); c.stroke();      // rotors
+      c.beginPath(); c.ellipse(124, 46, 26, 5, 0, 0, Math.PI * 2); c.stroke();
+      c.beginPath(); c.arc(56, 114, 11, 0, Math.PI * 2); c.arc(128, 114, 11, 0, Math.PI * 2); c.fill();
+      c.lineWidth = 3; c.setLineDash([10, 8]);
+      c.beginPath(); c.moveTo(40, 140); c.lineTo(144, 140); c.moveTo(56, 156); c.lineTo(128, 156); c.stroke();
+      c.setLineDash([]);
+    },
+    fusion(c) {                                                        // tokamak
+      c.lineWidth = 6; c.beginPath(); c.ellipse(90, 92, 70, 40, 0, 0, Math.PI * 2); c.stroke();
+      c.lineWidth = 4; c.beginPath(); c.ellipse(90, 92, 34, 16, 0, 0, Math.PI * 2); c.stroke();
+      c.lineWidth = 2;
+      for (let i = 0; i < 12; i++) {
+        const a = i * Math.PI / 6;
+        c.beginPath(); c.moveTo(90 + Math.cos(a) * 36, 92 + Math.sin(a) * 18); c.lineTo(90 + Math.cos(a) * 68, 92 + Math.sin(a) * 38); c.stroke();
+      }
+      c.beginPath(); c.arc(90, 92, 7, 0, Math.PI * 2); c.fill();
+      c.lineWidth = 3; c.beginPath(); c.moveTo(90, 50); c.lineTo(90, 20); c.moveTo(80, 28); c.lineTo(90, 18); c.lineTo(100, 28); c.stroke();
+      c.font = 'bold 16px Georgia'; c.textAlign = 'center'; c.fillText('U', 90, 158);
+    },
+    tunnel(c) {                                                        // portail en spirale
+      c.lineWidth = 3;
+      for (let i = 0; i < 6; i++) { c.beginPath(); c.ellipse(90, 90, 70 - i * 11, 76 - i * 12, i * 0.25, 0, Math.PI * 2); c.stroke(); }
+      c.lineWidth = 2; c.beginPath();
+      for (let t = 0; t < 26; t += 0.2) { const r = 4 + t * 2.4; const x = 90 + Math.cos(t) * r, y = 90 + Math.sin(t) * r; t === 0 ? c.moveTo(x, y) : c.lineTo(x, y); }
+      c.stroke();
+      c.beginPath(); c.arc(90, 90, 6, 0, Math.PI * 2); c.fill();
+    },
+    androide(c) {
+      c.lineWidth = 4;
+      c.beginPath(); c.ellipse(90, 40, 20, 24, 0, 0, Math.PI * 2); c.stroke();      // tête
+      c.fillRect(80, 36, 6, 4); c.fillRect(94, 36, 6, 4);
+      c.beginPath(); c.moveTo(82, 50); c.lineTo(98, 50); c.stroke();
+      c.beginPath(); c.moveTo(90, 64); c.lineTo(90, 72); c.stroke();
+      c.beginPath(); c.moveTo(62, 76); c.lineTo(118, 76); c.lineTo(112, 130); c.lineTo(68, 130); c.closePath(); c.stroke(); // torse
+      c.lineWidth = 2; c.beginPath(); c.moveTo(76, 90); c.lineTo(104, 90); c.lineTo(100, 124); c.lineTo(80, 124); c.closePath(); c.stroke(); // tablier
+      c.lineWidth = 4; c.beginPath();
+      c.moveTo(62, 78); c.lineTo(48, 118); c.moveTo(118, 78); c.lineTo(136, 108);
+      c.moveTo(80, 130); c.lineTo(76, 168); c.moveTo(100, 130); c.lineTo(104, 168); c.stroke();
+      c.beginPath(); c.moveTo(150, 40); c.lineTo(132, 150); c.stroke();             // balai
+      c.beginPath(); c.moveTo(118, 150); c.lineTo(146, 150); c.lineTo(140, 170); c.lineTo(122, 170); c.closePath(); c.fill();
+    },
+    nevergear(c) {                                                     // casque immersif
+      c.lineWidth = 5;
+      c.beginPath(); c.arc(90, 92, 56, Math.PI * 1.05, Math.PI * 1.95); c.stroke();
+      c.beginPath(); c.moveTo(34, 96); c.quadraticCurveTo(90, 70, 146, 96); c.lineTo(146, 122);
+      c.quadraticCurveTo(90, 140, 34, 122); c.closePath(); c.stroke();
+      c.lineWidth = 2; c.beginPath(); c.moveTo(44, 106); c.quadraticCurveTo(90, 88, 136, 106); c.stroke();
+      c.lineWidth = 4; c.beginPath(); c.moveTo(146, 112); c.bezierCurveTo(176, 120, 150, 160, 168, 172); c.stroke();
+      c.fillRect(70, 30, 40, 8);
+      c.lineWidth = 2;
+      for (let i = 0; i < 3; i++) { c.beginPath(); c.arc(90, 26, 10 + i * 8, Math.PI * 1.2, Math.PI * 1.8); c.stroke(); }
+    },
+    jardin(c) {
+      c.lineWidth = 4; c.beginPath(); c.arc(90, 90, 52, 0, Math.PI * 2); c.stroke();
+      c.lineWidth = 2; c.beginPath(); c.ellipse(90, 90, 80, 18, -0.3, 0, Math.PI * 2); c.stroke();
+      c.lineWidth = 5; c.beginPath(); c.moveTo(90, 124); c.lineTo(90, 88); c.stroke();
+      c.beginPath(); c.arc(90, 76, 18, 0, Math.PI * 2); c.arc(76, 88, 12, 0, Math.PI * 2); c.arc(104, 88, 12, 0, Math.PI * 2); c.fill();
+      c.lineWidth = 3; c.beginPath(); c.moveTo(56, 124); c.quadraticCurveTo(90, 116, 124, 124); c.stroke();
+      c.beginPath(); c.arc(160, 64, 5, 0, Math.PI * 2); c.fill();
+    },
+    babel(c) {
+      c.lineWidth = 5;
+      c.beginPath(); c.moveTo(70, 50); c.quadraticCurveTo(40, 52, 42, 90); c.quadraticCurveTo(44, 130, 76, 132); c.stroke();
+      c.beginPath(); c.arc(78, 92, 18, 0, Math.PI * 2); c.fill();
+      c.lineWidth = 3;
+      for (let i = 0; i < 3; i++) { c.beginPath(); c.arc(78, 92, 30 + i * 14, -0.6, 0.6); c.stroke(); }
+      c.font = 'bold 24px Georgia'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillText('A', 150, 48); c.fillText('Ω', 154, 136); c.fillText('?!', 138, 92);
+    },
+    cristal(c) {
+      c.lineWidth = 4;
+      c.beginPath(); c.moveTo(90, 16); c.lineTo(128, 60); c.lineTo(116, 150); c.lineTo(64, 150); c.lineTo(52, 60); c.closePath(); c.stroke();
+      c.lineWidth = 2; c.beginPath();
+      c.moveTo(90, 16); c.lineTo(90, 150); c.moveTo(52, 60); c.lineTo(90, 76); c.lineTo(128, 60);
+      c.moveTo(64, 150); c.lineTo(90, 76); c.lineTo(116, 150); c.stroke();
+      for (const [x, y] of [[40, 30], [146, 36], [34, 120], [150, 110]]) {
+        c.beginPath(); c.moveTo(x, y - 8); c.lineTo(x, y + 8); c.moveTo(x - 8, y); c.lineTo(x + 8, y); c.stroke();
+      }
+      c.fillRect(54, 156, 72, 8);
+    },
+    holo(c) {
+      c.lineWidth = 4;
+      c.beginPath(); c.ellipse(90, 156, 46, 10, 0, 0, Math.PI * 2); c.fill();
+      c.lineWidth = 2; c.setLineDash([6, 5]);
+      c.beginPath(); c.moveTo(56, 150); c.lineTo(36, 30); c.moveTo(124, 150); c.lineTo(144, 30); c.stroke();
+      c.setLineDash([]);
+      c.lineWidth = 4;
+      c.beginPath(); c.arc(90, 56, 12, 0, Math.PI * 2); c.stroke();
+      c.beginPath(); c.moveTo(90, 68); c.lineTo(90, 108); c.moveTo(70, 80); c.lineTo(90, 86); c.lineTo(112, 72);
+      c.moveTo(90, 108); c.lineTo(78, 136); c.moveTo(90, 108); c.lineTo(102, 136); c.stroke();
+      c.lineWidth = 1.5;
+      for (let y = 40; y < 140; y += 10) { c.beginPath(); c.moveTo(66, y); c.lineTo(114, y); c.stroke(); }
+    },
+    bottes(c) {
+      c.lineWidth = 5;
+      c.beginPath(); c.moveTo(66, 24); c.lineTo(104, 24); c.lineTo(104, 92); c.lineTo(148, 108); c.lineTo(150, 124);
+      c.lineTo(62, 124); c.closePath(); c.stroke();
+      c.fillRect(60, 120, 92, 10);
+      c.lineWidth = 2; c.beginPath(); c.moveTo(66, 44); c.lineTo(104, 44); c.moveTo(66, 60); c.lineTo(104, 60); c.stroke();
+      c.lineWidth = 3;
+      for (let i = 0; i < 3; i++) { c.beginPath(); c.ellipse(106, 146 + i * 11, 42 - i * 8, 4, 0, 0, Math.PI * 2); c.stroke(); }
+    },
+    nano(c) {
+      c.save(); c.translate(90, 90); c.rotate(-0.6);
+      c.lineWidth = 5;
+      c.beginPath(); c.moveTo(-50, -22); c.lineTo(0, -22); c.lineTo(0, 22); c.lineTo(-50, 22); c.arc(-50, 0, 22, Math.PI / 2, Math.PI * 1.5); c.stroke();
+      c.beginPath(); c.moveTo(0, -22); c.lineTo(50, -22); c.arc(50, 0, 22, -Math.PI / 2, Math.PI / 2); c.lineTo(0, 22); c.closePath(); c.fill();
+      c.restore();
+      c.lineWidth = 2;
+      for (const [x, y, r] of [[40, 40, 7], [150, 140, 9], [140, 40, 6], [36, 140, 6]]) {
+        c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.stroke();
+        c.beginPath(); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; c.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r); c.lineTo(x + Math.cos(a) * (r + 5), y + Math.sin(a) * (r + 5)); } c.stroke();
+      }
     }
-    $('promo').textContent = s.finPromo ? 'Offre annoncée jusqu’au ' + s.finPromo
-      : (essentiel ? `${lots} lot${lots > 1 ? 's' : ''} = ${3 * lots} paires` : '');
-    const a = $('ajouter');
-    a.textContent = !taille ? (essentiel ? 'Choisis ta taille' : 'Sélectionnez une taille')
-      : (essentiel ? 'Hop, dans mon sac !' : `Réserver le cadre ${taille.taille}`);
-    a.disabled = !taille;
+  };
+
+  /* =====================================================================
+   * Textures procédurales (murs, tableaux, parquet, plafond, vitrines)
+   * ===================================================================== */
+  function makeTex(draw) {
+    const c = document.createElement('canvas');
+    c.width = c.height = TEX;
+    const g = c.getContext('2d');
+    draw(g);
+    return new Uint32Array(g.getImageData(0, 0, TEX, TEX).data.buffer);
   }
 
-  /* ---------- Panier de démonstration (gardé dans le navigateur) ---------- */
-  const lire = () => { try { return JSON.parse(localStorage.getItem('panierMusee')) || []; } catch { return []; } };
-  let panier = lire();
-  const afficherPanier = () => {
-    const n = panier.reduce((s, a) => s + a.qte, 0);
-    $('panier').textContent = n ? `Panier : ${n} article${n > 1 ? 's' : ''}` : '';
-  };
-  $('ajouter').addEventListener('click', () => {
-    panier.push({ id: P.id, couleur: modele.couleur, taille: taille.taille, qte: lots });
-    try { localStorage.setItem('panierMusee', JSON.stringify(panier)); } catch { /* stockage bloqué */ }
-    afficherPanier();
+  function wallBase(g, variant) {
+    g.fillStyle = variant ? '#641a25' : '#56141f';                 // papier peint bordeaux
+    g.fillRect(0, 0, TEX, 90);
+    g.fillStyle = 'rgba(255,215,170,0.05)';
+    for (let x = 0; x < TEX; x += 16) g.fillRect(x, 0, 8, 90);
+    g.fillStyle = 'rgba(212,175,55,0.16)';                          // motif damassé
+    for (let y = 16, row = 0; y < 86; y += 18, row++) {
+      for (let x = row % 2 ? 16 : 0; x <= TEX; x += 32) {
+        g.beginPath(); g.moveTo(x, y - 5); g.lineTo(x + 4, y); g.lineTo(x, y + 5); g.lineTo(x - 4, y); g.closePath(); g.fill();
+      }
+    }
+    let gr = g.createLinearGradient(0, 0, 0, 8);                    // corniche dorée
+    gr.addColorStop(0, '#f1d77a'); gr.addColorStop(0.5, GOLD); gr.addColorStop(1, '#6b5214');
+    g.fillStyle = gr; g.fillRect(0, 0, TEX, 8);
+    gr = g.createLinearGradient(0, 86, 0, 92);                      // cimaise
+    gr.addColorStop(0, '#f1d77a'); gr.addColorStop(1, '#7a5e18');
+    g.fillStyle = gr; g.fillRect(0, 86, TEX, 6);
+    g.fillStyle = '#3b2414'; g.fillRect(0, 92, TEX, 30);            // lambris en bois sombre
+    for (const px of [5, 47, 89]) {
+      g.strokeStyle = '#5c3b22'; g.lineWidth = 2; g.strokeRect(px + 1, 96, 32, 22);
+      g.strokeStyle = '#26160b'; g.lineWidth = 1; g.strokeRect(px + 4, 99, 26, 16);
+    }
+    g.fillStyle = '#1c1008'; g.fillRect(0, 122, TEX, 6);            // plinthe
+  }
+
+  function goldFrame(g, x, y, w, h, t) {
+    const gr = g.createLinearGradient(x, y, x + w, y + h);
+    gr.addColorStop(0, '#f6e08f'); gr.addColorStop(0.45, GOLD); gr.addColorStop(1, '#5e4610');
+    g.fillStyle = gr; g.fillRect(x, y, w, h);
+    g.strokeStyle = '#3d2c08'; g.lineWidth = 1;
+    g.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+    g.strokeRect(x + t - 0.5, y + t - 0.5, w - 2 * t + 1, h - 2 * t + 1);
+  }
+
+  const ARTS = [
+    (g, x, y, w, h, R) => {                                          // paysage
+      const s = g.createLinearGradient(0, y, 0, y + h); s.addColorStop(0, '#7fb2d9'); s.addColorStop(1, '#f2d9a6');
+      g.fillStyle = s; g.fillRect(x, y, w, h);
+      g.fillStyle = '#f6d36b'; g.beginPath(); g.arc(x + w * (0.2 + R() * 0.6), y + h * 0.3, 5, 0, 7); g.fill();
+      g.fillStyle = '#5f7f3a'; g.beginPath(); g.moveTo(x, y + h);
+      for (let i = 0; i <= 6; i++) g.lineTo(x + i * w / 6, y + h * (0.55 + R() * 0.2));
+      g.lineTo(x + w, y + h); g.fill();
+      g.fillStyle = '#3e5a26'; g.fillRect(x, y + h * 0.82, w, h * 0.18);
+    },
+    (g, x, y, w, h, R) => {                                          // marine
+      g.fillStyle = '#a9c7da'; g.fillRect(x, y, w, h * 0.5);
+      g.fillStyle = '#2f5d7c'; g.fillRect(x, y + h * 0.5, w, h * 0.5);
+      g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 1;
+      for (let i = 0; i < 6; i++) { const yy = y + h * (0.58 + i * 0.07); g.beginPath(); g.moveTo(x + R() * 10, yy); g.lineTo(x + w - R() * 10, yy); g.stroke(); }
+      g.fillStyle = '#5a3a1e'; const bx = x + w * (0.3 + R() * 0.3); g.fillRect(bx, y + h * 0.48, 14, 4);
+      g.fillStyle = '#f4ecd8'; g.beginPath(); g.moveTo(bx + 7, y + h * 0.2); g.lineTo(bx + 7, y + h * 0.47); g.lineTo(bx + 15, y + h * 0.47); g.fill();
+    },
+    (g, x, y, w, h) => {                                             // portrait
+      g.fillStyle = '#2b1d14'; g.fillRect(x, y, w, h);
+      g.fillStyle = '#151515'; g.beginPath(); g.ellipse(x + w / 2, y + h + 4, w * 0.36, h * 0.38, 0, 0, 7); g.fill();
+      g.fillStyle = '#e2b998'; g.beginPath(); g.ellipse(x + w / 2, y + h * 0.42, 8, 11, 0, 0, 7); g.fill();
+      g.fillStyle = '#4a2e1a'; g.beginPath(); g.ellipse(x + w / 2, y + h * 0.3, 10, 7, 0, Math.PI, 0); g.fill();
+      g.fillStyle = '#f4ecd8'; g.fillRect(x + w / 2 - 6, y + h * 0.66, 12, 3);
+    },
+    (g, x, y, w, h, R) => {                                          // abstrait géométrique
+      g.fillStyle = '#efe6d2'; g.fillRect(x, y, w, h);
+      const cols = ['#c0392b', '#2c5aa0', '#e8b923', '#efe6d2', '#efe6d2'];
+      for (let i = 0; i < 5; i++) { g.fillStyle = cols[i]; g.fillRect(x + R() * w * 0.7, y + R() * h * 0.7, 8 + R() * 18, 8 + R() * 14); }
+      g.fillStyle = '#111';
+      for (let i = 0; i < 3; i++) { g.fillRect(x + R() * w, y, 2, h); g.fillRect(x, y + R() * h, w, 2); }
+    },
+    (g, x, y, w, h, R) => {                                          // ciel étoilé
+      g.fillStyle = '#1c2a4f'; g.fillRect(x, y, w, h);
+      g.strokeStyle = 'rgba(120,160,220,.6)'; g.lineWidth = 2;
+      for (let i = 0; i < 4; i++) { g.beginPath(); g.arc(x + R() * w, y + R() * h * 0.6, 6 + R() * 8, 0, 4); g.stroke(); }
+      g.fillStyle = '#f2d64b';
+      for (let i = 0; i < 9; i++) { g.beginPath(); g.arc(x + R() * w, y + R() * h * 0.7, 1.5 + R() * 2, 0, 7); g.fill(); }
+      g.fillStyle = '#0e1426'; g.fillRect(x, y + h * 0.82, w, h * 0.18);
+    },
+    (g, x, y, w, h, R) => {                                          // nature morte
+      g.fillStyle = '#3d2b1d'; g.fillRect(x, y, w, h);
+      g.fillStyle = '#6b4a2e'; g.fillRect(x, y + h * 0.7, w, h * 0.3);
+      g.fillStyle = '#8aa1b1'; g.beginPath(); g.ellipse(x + w * 0.35, y + h * 0.5, 7, 12, 0, 0, 7); g.fill();
+      const fr = ['#c0392b', '#e67e22', '#d4c03a', '#7a2a5a'];
+      for (let i = 0; i < 4; i++) { g.fillStyle = fr[i]; g.beginPath(); g.arc(x + w * (0.55 + i * 0.09), y + h * 0.66 - (i % 2) * 4, 4 + R() * 2, 0, 7); g.fill(); }
+    }
+  ];
+
+  const wallTex = [makeTex(g => wallBase(g, 0)), makeTex(g => wallBase(g, 1))];
+  const paintTex = [];
+  for (let i = 0; i < 12; i++) {
+    paintTex.push(makeTex(g => {
+      wallBase(g, i % 2);
+      const R = mulberry32(1000 + i * 77 + Math.floor(Math.random() * 1e6));
+      const glow = g.createRadialGradient(64, 10, 2, 64, 40, 60);    // halo du spot
+      glow.addColorStop(0, 'rgba(255,230,180,.35)'); glow.addColorStop(1, 'rgba(255,230,180,0)');
+      g.fillStyle = glow; g.fillRect(0, 8, TEX, 78);
+      goldFrame(g, 30, 16, 68, 56, 6);
+      ARTS[i % ARTS.length](g, 36, 22, 56, 44, R);
+      g.fillStyle = '#b89640'; g.fillRect(56, 76, 16, 5);              // plaque en laiton
+      g.fillStyle = '#5e4610'; g.fillRect(58, 78, 12, 1);
+    }));
+  }
+
+  const floorTex = makeTex(g => {                                    // parquet
+    const R = mulberry32(7), ph = 16;
+    for (let row = 0; row < TEX / ph; row++) {
+      let x = -Math.floor(R() * 48);
+      while (x < TEX) {
+        const len = 44 + Math.floor(R() * 40), t = R();
+        g.fillStyle = `rgb(${130 + t * 40 | 0},${78 + t * 28 | 0},${38 + t * 18 | 0})`;
+        g.fillRect(x, row * ph, len, ph);
+        g.strokeStyle = 'rgba(70,35,12,.25)'; g.lineWidth = 1;
+        for (let k = 0; k < 3; k++) { const yy = row * ph + 3 + k * 4 + R() * 2; g.beginPath(); g.moveTo(x, yy); g.lineTo(x + len, yy + R() * 2 - 1); g.stroke(); }
+        g.fillStyle = '#3a1f0c'; g.fillRect(x, row * ph, 1, ph);
+        x += len;
+      }
+      g.fillStyle = '#3a1f0c'; g.fillRect(0, row * ph, TEX, 1);
+    }
   });
 
-  /* ---------- Outils du moule « essentiel » ---------- */
-  if (essentiel) {
-    $('pointure').addEventListener('input', e => {
-      const n = parseInt(e.target.value, 10);
-      const t = modele.tailles.find(x => { const [a, b] = x.taille.split('/').map(Number); return n >= a && n <= b; });
-      taille = t && t.dispo ? t : null;
-      tailles();
-      $('conseilTaille').textContent = !e.target.value ? '' : !t ? 'Pas de taille pour cette pointure (35 à 46).'
-        : t.dispo ? `Prends le ${t.taille}, c’est sélectionné.` : `Le ${t.taille} est épuisé dans ce coloris.`;
+  const ceilTex = makeTex(g => {                                     // plafond à caissons + lustre
+    g.fillStyle = '#cdbd9a'; g.fillRect(0, 0, TEX, TEX);
+    g.fillStyle = '#a8966f'; g.fillRect(10, 10, 108, 108);
+    g.fillStyle = '#d9cba9'; g.fillRect(16, 16, 96, 96);
+    const lamp = g.createRadialGradient(64, 64, 2, 64, 64, 30);
+    lamp.addColorStop(0, '#fffbe8'); lamp.addColorStop(0.35, '#f6e2a6'); lamp.addColorStop(1, 'rgba(217,203,169,0)');
+    g.fillStyle = lamp; g.fillRect(30, 30, 68, 68);
+    g.strokeStyle = GOLD; g.lineWidth = 2; g.beginPath(); g.arc(64, 64, 12, 0, 7); g.stroke();
+  });
+
+  const relicTex = {};
+  for (const r of [...normales, ...boutiques]) {
+    relicTex[r.id] = makeTex(g => {
+      g.fillStyle = 'rgb(25,14,8)';                                    // ombre au sol
+      g.beginPath(); g.ellipse(64, 124, 38, 4, 0, 0, 7); g.fill();
+      let gr = g.createLinearGradient(36, 0, 92, 0);                   // colonne en marbre
+      gr.addColorStop(0, '#9b958c'); gr.addColorStop(0.4, '#f1ede6'); gr.addColorStop(1, '#8a847b');
+      g.fillStyle = gr; g.fillRect(40, 72, 48, 46);
+      g.strokeStyle = 'rgba(110,105,100,.5)'; g.lineWidth = 1;
+      g.beginPath(); g.moveTo(48, 76); g.bezierCurveTo(60, 90, 50, 100, 66, 116); g.moveTo(74, 74); g.bezierCurveTo(80, 92, 70, 104, 82, 114); g.stroke();
+      goldFrame(g, 32, 114, 64, 9, 2);                                 // socle
+      goldFrame(g, 34, 66, 60, 8, 2);                                  // chapiteau
+      const retro = r.id === 'jeux_retro', futur = r.epoque === 'futur';
+      g.fillStyle = '#2a1608'; g.fillRect(30, 6, 68, 60);              // vitrine
+      gr = g.createLinearGradient(0, 10, 0, 62);
+      if (retro) { gr.addColorStop(0, '#1a0638'); gr.addColorStop(1, '#05010f'); }       // fond « salle d'arcade »
+      else if (futur) { gr.addColorStop(0, '#123a5c'); gr.addColorStop(1, '#061426'); }  // fond bleu nuit
+      else if (r.produit) { gr.addColorStop(0, '#1f6f5c'); gr.addColorStop(1, '#0b3028'); } // fond vert « boutique »
+      else { gr.addColorStop(0, '#8e1d2b'); gr.addColorStop(1, '#4a0c15'); }             // fond velours
+      g.fillStyle = gr; g.fillRect(33, 9, 62, 54);
+      if (futur) {
+        g.strokeStyle = 'rgba(110,220,255,.18)'; g.lineWidth = 1;
+        for (let y = 12; y < 62; y += 5) { g.beginPath(); g.moveTo(33, y); g.lineTo(95, y); g.stroke(); }
+      }
+      let ink = '#f0cf62';
+      if (retro) {
+        ink = g.createLinearGradient(39, 11, 89, 61);
+        ['#ff2bd6', '#ffe14d', '#3dff8a', '#2bd9ff', '#9b5bff'].forEach((c, i) => ink.addColorStop(i / 4, c));
+        for (let i = 0; i < 14; i++) { g.fillStyle = ['#ff2bd6', '#ffe14d', '#2bd9ff'][i % 3]; g.fillRect(34 + (i * 37) % 58, 10 + (i * 23) % 50, 2, 2); }
+      } else if (futur) ink = '#7fe6ff';
+      g.save(); g.translate(39, 11); g.scale(50 / 180, 50 / 180);
+      g.fillStyle = ink; g.strokeStyle = ink; g.lineCap = 'round'; g.lineJoin = 'round';
+      ICONS[r.icone || r.id](g);
+      g.restore();
+      g.fillStyle = 'rgba(255,255,255,.55)';                           // reflets du verre
+      g.beginPath(); g.moveTo(36, 50); g.lineTo(52, 12); g.lineTo(56, 12); g.lineTo(40, 50); g.fill();
+      g.beginPath(); g.moveTo(44, 58); g.lineTo(64, 12); g.lineTo(66, 12); g.lineTo(46, 58); g.fill();
+      if (retro) {                                                     // cadre néon arc-en-ciel
+        const n = g.createLinearGradient(30, 6, 98, 66);
+        ['#ff2bd6', '#ffe14d', '#3dff8a', '#2bd9ff'].forEach((c, i) => n.addColorStop(i / 3, c));
+        g.strokeStyle = n; g.lineWidth = 4; g.strokeRect(31, 7, 66, 58);
+      } else {
+        g.strokeStyle = futur ? '#cfd8e0' : GOLD; g.lineWidth = 2; g.strokeRect(31, 7, 66, 58);
+      }
     });
-    const conseil = () => {
-      const s = Number($('seances').value);
-      lots = Math.ceil(s / 3);       // une paire propre par séance, 3 paires par lot, une lessive par semaine
-      $('seancesTxt').textContent = s;
-      $('conseilLots').textContent = `${lots} lot${lots > 1 ? 's' : ''} : une paire propre à chaque séance, avec une lessive par semaine.`;
-      barre();
-    };
-    $('seances').addEventListener('input', conseil);
-    conseil();
+  }
+  const rocher = g => {
+    g.fillStyle = '#5c5650'; g.beginPath(); g.ellipse(64, 112, 34, 14, 0, 0, 7); g.fill();
+    g.fillStyle = '#76706a'; g.beginPath(); g.ellipse(60, 106, 26, 9, 0, 0, 7); g.fill();
+  };
+  const secretTex = {
+    pingouin: makeTex(g => { rocher(g); drawPenguin(g, 64, 70, 1.9); }),   // petite figurine discrète
+    escape: makeTex(g => {                                                // minuscule coffret verrouillé
+      rocher(g);
+      g.fillStyle = '#5a3418'; g.fillRect(36, 70, 56, 34);
+      g.fillStyle = '#7a4a24'; g.beginPath(); g.moveTo(36, 72); g.quadraticCurveTo(64, 46, 92, 72); g.closePath(); g.fill();
+      g.fillStyle = '#b8902f'; g.fillRect(36, 70, 56, 4); g.fillRect(46, 58, 4, 46); g.fillRect(78, 58, 4, 46);
+      g.fillRect(58, 78, 12, 12); g.fillStyle = '#1c1008'; g.fillRect(62, 81, 4, 6);
+    })
+  };
+
+  /* =====================================================================
+   * Moteur de raycasting
+   * ===================================================================== */
+  const buf = document.createElement('canvas');
+  buf.width = RW; buf.height = RH;
+  const bctx = buf.getContext('2d');
+  const img = bctx.createImageData(RW, RH);
+  const pix = new Uint32Array(img.data.buffer);
+  const zbuf = new Float32Array(RW);
+  const FOG_R = 16, FOG_G = 9, FOG_B = 7;
+  let retroGlow = null;   // position à l'écran de la borne « Jeux rétros » (pour son halo lumineux)
+
+  function shade(c, f) {
+    const k = f > 1 ? 0 : 1 - f;
+    let r = (c & 255) * f + FOG_R * k, g = ((c >>> 8) & 255) * f + FOG_G * k, b = ((c >>> 16) & 255) * f + FOG_B * k;
+    if (r > 255) r = 255; if (g > 255) g = 255; if (b > 255) b = 255;
+    return 0xff000000 | (b << 16) | (g << 8) | r;
+  }
+  const light = d => Math.min(1.15, 1.35 / (1 + d * 0.32));
+
+  function wallTexFor(x, y, f) {
+    let h = Math.imul(x + 11, 73856093) ^ Math.imul(y + 7, 19349663) ^ Math.imul(f + 3, 83492791);
+    h = (h ^ (h >>> 13)) >>> 0;
+    return (h % 10) < 6 ? wallTex[h & 1] : paintTex[(h >>> 5) % paintTex.length];
   }
 
-  /* ---------- Outils du moule « technique » ---------- */
-  if ($('hauteur')) {
-    const cadre = choisir => {
-      const h = Number($('hauteur').value);
-      $('hauteurTxt').textContent = h;
-      const ok = P.guide.filter(g => h >= g.min && h <= g.max);
-      const g = ok[0];            // entre deux tailles : la plus petite, comme le conseille la fiche
-      document.querySelectorAll('tr[data-t]').forEach(tr => tr.classList.toggle('actif', !!g && tr.dataset.t === g.taille));
-      $('conseilCadre').textContent = !g ? 'Aucune taille conseillée.'
-        : `Taille conseillée : ${g.taille}` + (ok.length > 1 ? ` (entre ${g.taille} et ${ok[1].taille}, la plus petite est plus maniable)` : '');
-      if (choisir && g) { taille = modele.tailles.find(t => t.taille === g.taille && t.dispo) || null; tailles(); }
-    };
-    $('hauteur').addEventListener('input', () => cadre(true));
-    cadre(false);
-  }
-  if ($('cadence')) {
-    const { plateau, pneu } = P.mesures;
-    const tour = Math.PI * (pneu[1] + 2 * pneu[0]) / 1000;        // circonférence de la roue en mètres
-    const calc = () => {
-      const c = Number($('cadence').value), d = Number($('pignon').value);
-      $('cadenceTxt').textContent = c; $('pignonTxt').textContent = d;
-      $('vitesse').textContent = `≈ ${dec(c * (plateau / d) * tour * 60 / 1000)} km/h · développement ${dec(plateau / d * tour, 2)} m`;
-    };
-    $('cadence').addEventListener('input', calc); $('pignon').addEventListener('input', calc); calc();
-  }
-  if ($('cycliste')) {
-    const calc = () => {
-      const total = Number($('cycliste').value) + Number($('bagages').value);
-      const marge = P.mesures.chargeMax - total;
-      $('charge').textContent = marge >= 0 ? `${total} kg : c’est bon, marge de ${marge} kg.` : `${total} kg : limite dépassée de ${-marge} kg.`;
-      $('charge').classList.toggle('alerte', marge < 0);
-    };
-    $('cycliste').addEventListener('input', calc); $('bagages').addEventListener('input', calc); calc();
-  }
-  if ($('terrain')) {
-    const [min, max] = P.mesures.pression;
-    const calc = () => { $('pression').textContent = `≈ ${dec(min + (max - min) * $('terrain').value / 100)} bar`; };
-    $('terrain').addEventListener('input', calc); calc();
+  function render3D() {
+    const dirX = Math.cos(pl.a), dirY = Math.sin(pl.a);
+    const plX = -dirY * 0.66, plY = dirX * 0.66;
+    const h2 = RH / 2;
+
+    // Sol (parquet) et plafond (caissons)
+    const rx0 = dirX - plX, ry0 = dirY - plY, rx1 = dirX + plX, ry1 = dirY + plY;
+    for (let y = h2; y < RH; y++) {
+      const p = y - h2 + 0.5;
+      const rowD = h2 / p;
+      const sx = rowD * (rx1 - rx0) / RW, sy = rowD * (ry1 - ry0) / RW;
+      let fx = pl.x + rowD * rx0, fy = pl.y + rowD * ry0;
+      const base = light(rowD);
+      const fo = y * RW, co = (RH - y - 1) * RW;
+      for (let x = 0; x < RW; x++) {
+        const cx = Math.floor(fx), cy = Math.floor(fy);
+        const ux = fx - cx, uy = fy - cy;
+        const ti = (((uy * TEX) | 0) & (TEX - 1)) * TEX + (((ux * TEX) | 0) & (TEX - 1));
+        const dx = ux - 0.5, dy = uy - 0.5;
+        const pool = 1 + 0.6 * Math.max(0, 1 - (dx * dx + dy * dy) * 5);   // flaque de lumière sous chaque lustre
+        pix[fo + x] = shade(floorTex[ti], base * pool);
+        pix[co + x] = shade(ceilTex[ti], base * 1.05);
+        fx += sx; fy += sy;
+      }
+    }
+
+    // Murs (DDA)
+    for (let x = 0; x < RW; x++) {
+      const cam = 2 * x / RW - 1;
+      const rdx = dirX + plX * cam, rdy = dirY + plY * cam;
+      let mx = Math.floor(pl.x), my = Math.floor(pl.y);
+      const ddx = Math.abs(1 / rdx), ddy = Math.abs(1 / rdy);
+      let stepX, stepY, sdx, sdy, side = 0;
+      if (rdx < 0) { stepX = -1; sdx = (pl.x - mx) * ddx; } else { stepX = 1; sdx = (mx + 1 - pl.x) * ddx; }
+      if (rdy < 0) { stepY = -1; sdy = (pl.y - my) * ddy; } else { stepY = 1; sdy = (my + 1 - pl.y) * ddy; }
+      for (let i = 0; i < 256; i++) {
+        if (sdx < sdy) { sdx += ddx; mx += stepX; side = 0; } else { sdy += ddy; my += stepY; side = 1; }
+        if (wallAt(mx, my)) break;
+      }
+      const perp = Math.max(0.0001, side === 0 ? sdx - ddx : sdy - ddy);
+      zbuf[x] = perp;
+      const lineH = RH / perp;
+      const ds = Math.max(0, Math.floor(h2 - lineH / 2)), de = Math.min(RH - 1, Math.floor(h2 + lineH / 2));
+      let wx = side === 0 ? pl.y + perp * rdy : pl.x + perp * rdx;
+      wx -= Math.floor(wx);
+      let tx = (wx * TEX) | 0;
+      if ((side === 0 && rdx > 0) || (side === 1 && rdy < 0)) tx = TEX - tx - 1;
+      const face = side === 0 ? (stepX > 0 ? 0 : 1) : (stepY > 0 ? 2 : 3);
+      const tex = wallTexFor(mx, my, face);
+      const f = light(perp) * (side ? 0.8 : 1);
+      const step = TEX / lineH;
+      let tp = (ds - h2 + lineH / 2) * step;
+      for (let y = ds; y <= de; y++) {
+        let ty = tp | 0; if (ty > TEX - 1) ty = TEX - 1;
+        tp += step;
+        pix[y * RW + x] = shade(tex[ty * TEX + tx], f);
+      }
+    }
+
+    // Vitrines et figurine (sprites triés du plus loin au plus proche)
+    retroGlow = null;
+    const inv = 1 / (plX * dirY - dirX * plY);
+    const list = relics.filter(r => !r.taken)
+      .map(r => ({ r, d: (r.tx - pl.x) ** 2 + (r.ty - pl.y) ** 2 }))
+      .sort((a, b) => b.d - a.d);
+    for (const { r } of list) {
+      const sx = r.tx - pl.x, sy = r.ty - pl.y;
+      const tX = inv * (dirY * sx - dirX * sy);
+      const tY = inv * (-plY * sx + plX * sy);
+      if (tY <= 0.15) continue;
+      const screenX = (RW / 2) * (1 + tX / tY);
+      const full = RH / tY;
+      const size = full * (r.secret ? 0.3 : 0.86);
+      const bottom = h2 + full / 2, top = bottom - size, left = screenX - size / 2;
+      const x0 = Math.max(0, Math.floor(left)), x1 = Math.min(RW - 1, Math.floor(left + size));
+      const y0 = Math.max(0, Math.floor(top)), y1 = Math.min(RH - 1, Math.floor(bottom));
+      const tex = r.secret ? secretTex[r.id] : relicTex[r.id];
+      const glowing = r.id === 'jeux_retro';
+      const f = glowing ? 1.08 + 0.12 * Math.sin(performance.now() / 260) : light(tY) * 1.05;
+      if (glowing) {
+        const col = Math.min(RW - 1, Math.max(0, Math.round(screenX)));
+        retroGlow = { x: screenX, y: top + size * 0.3, size, visible: screenX > -size && screenX < RW + size && tY < zbuf[col] + 0.5 };
+      }
+      for (let x = x0; x <= x1; x++) {
+        if (tY >= zbuf[x]) continue;
+        const tx = ((x - left) * TEX / size) | 0;
+        if (tx < 0 || tx >= TEX) continue;
+        for (let y = y0; y <= y1; y++) {
+          const ty = ((y - top) * TEX / size) | 0;
+          if (ty < 0 || ty >= TEX) continue;
+          const c = tex[ty * TEX + tx];
+          if ((c >>> 24) < 128) continue;
+          pix[y * RW + x] = shade(c, f);
+        }
+      }
+    }
+    bctx.putImageData(img, 0, 0);
   }
 
-  /* ---------- Retour au labyrinthe sans perdre la visite ---------- */
-  if (window.parent !== window) {
-    const fermer = () => window.parent.postMessage('fermer-boutique', location.origin);
-    $('retour').addEventListener('click', e => { e.preventDefault(); fermer(); });
-    window.addEventListener('keydown', e => { if (e.key === 'Escape') fermer(); });
+  /* =====================================================================
+   * Interface : cartels, mini-carte centrée sur le personnage, messages
+   * ===================================================================== */
+  let toast = { text: '', until: 0 };
+  const showToast = (text, s = 3.5) => { toast = { text, until: performance.now() + s * 1000 }; };
+
+  function panel(x, y, w, h) {
+    ctx.fillStyle = 'rgba(20,10,8,.82)'; ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = GOLD; ctx.lineWidth = 2; ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
+    ctx.strokeStyle = 'rgba(212,175,55,.35)'; ctx.lineWidth = 1; ctx.strokeRect(x + 5.5, y + 5.5, w - 11, h - 11);
   }
 
-<<<<<<< HEAD
-  couleurs(); tailles(); galerie(); afficherPanier();
-=======
   function drawStickFigure(c, cx, cy, ang, col) {
     c.save(); c.translate(cx, cy); c.rotate(ang - Math.PI / 2);
     c.strokeStyle = col; c.fillStyle = col; c.lineWidth = 2.2; c.lineCap = 'round';
@@ -481,6 +894,16 @@ const MUSEE = <?= $donnees ?>;
     c.moveTo(0, -6); c.lineTo(4.5, -11);
     c.stroke();
     c.restore();
+  }
+
+  function etoile(c, x, y, r, col) {
+    c.save(); c.fillStyle = col; c.strokeStyle = '#1a0b24'; c.lineWidth = 1.5;
+    c.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r;
+      c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+    }
+    c.closePath(); c.fill(); c.stroke(); c.restore();
   }
 
   function drawMinimap() {
@@ -500,6 +923,9 @@ const MUSEE = <?= $donnees ?>;
       const retro = r.id === 'jeux_retro';
       ctx.fillStyle = retro ? `hsl(${(performance.now() / 8) % 360},100%,62%)` : (r.epoque === 'futur' ? '#7fe6ff' : GOLD);
       ctx.beginPath(); ctx.arc(cx + (r.tx - pl.x) * S, cy + (r.ty - pl.y) * S, retro ? 5.5 + Math.sin(performance.now() / 200) : 4.5, 0, Math.PI * 2); ctx.fill();
+    }
+    for (const r of secretes) {                                        // reliques secrètes (aide au joueur)
+      if (!r.taken) etoile(ctx, cx + (r.tx - pl.x) * S, cy + (r.ty - pl.y) * S, 7 + Math.sin(performance.now() / 180), '#c77dff');
     }
     ctx.fillStyle = '#4fe0b0';                                          // boutique
     for (const r of boutiques) ctx.fillRect(cx + (r.tx - pl.x) * S - 4, cy + (r.ty - pl.y) * S - 4, 8, 8);
@@ -549,34 +975,18 @@ const MUSEE = <?= $donnees ?>;
       ctx.restore();
     }
 
-    if (alerte) {                                                      // cyberattaque : décor teinté de rouge, scanlines, glitch
-      const t = performance.now();
-      ctx.fillStyle = `rgba(255,30,30,${0.16 + 0.1 * Math.sin(t / 180)})`; ctx.fillRect(0, 0, DW, DH);
-      if (mode === 'piege') {
-        for (let i = 0; i < 8; i++) {
-          const sy = Math.random() * DH | 0, sh = 6 + Math.random() * 44 | 0;
-          ctx.drawImage(canvas, 0, sy, DW, sh, (Math.random() - 0.5) * 70, sy, DW, sh);
-        }
-        ctx.font = 'bold 34px "Courier New", monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillStyle = '#ff3b3b';
-        ctx.fillText('⚠ INTRUSION DÉTECTÉE ⚠', DW / 2 + (Math.random() - 0.5) * 12, DH / 2);
-      }
-      ctx.fillStyle = 'rgba(0,0,0,.2)';
-      for (let y = 0; y < DH; y += 4) ctx.fillRect(0, y, DW, 1);
-    }
-
     const vues = normales.filter(r => r.taken).length;
     panel(18, 18, 230, 56);
     ctx.fillStyle = '#c9b48a'; ctx.font = '11px Georgia'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
     ctx.fillText('RELIQUES OBSERVÉES', 32, 28);
     ctx.fillStyle = GOLD; ctx.font = '22px Georgia';
-    ctx.fillText(`${vues} / ${normales.length}` + (secrete.taken ? '   ★' : ''), 32, 44);
+    ctx.fillText(`${vues} / ${normales.length}   ` + '★'.repeat(nbSecrets()), 32, 44);
 
     drawMinimap();
 
-    const r = mode === 'maze' ? relicInFront() : null;
+    const r = relicInFront();
     if (r) {
-      const txt = r.secret ? 'Entrée — Une minuscule figurine… étrange.' : r.produit ? `Entrée — Boutique : ${r.nom}` : `Entrée — Observer : ${r.nom}`;
+      const txt = r.secret ? (r.jeu === 'escape' ? 'Entrée — Un minuscule coffret verrouillé…' : 'Entrée — Une minuscule figurine… étrange.') : r.produit ? `Entrée — Boutique : ${r.nom}` : `Entrée — Observer : ${r.nom}`;
       ctx.font = '19px Georgia';
       const w = ctx.measureText(txt).width + 48;
       panel((DW - w) / 2, DH - 78, w, 50);
@@ -594,7 +1004,7 @@ const MUSEE = <?= $donnees ?>;
 
   function updateCounter() {
     const vues = normales.filter(r => r.taken).length;
-    counter.textContent = `Reliques observées : ${vues} / ${normales.length}` + (secrete.taken ? '  ·  ★ Secret trouvé' : '');
+    counter.textContent = `Reliques observées : ${vues} / ${normales.length}  ·  ★ Reliques secrètes : ${nbSecrets()} / ${secretes.length}`;
   }
 
   /* =====================================================================
@@ -626,7 +1036,7 @@ const MUSEE = <?= $donnees ?>;
   /* =====================================================================
    * Écran START
    * ===================================================================== */
-  let mode = 'start';  // start | maze | fiche | platform | boutique | piege | escape
+  let mode = 'start';  // start | maze | fiche | platform | escape | carte | victoire | boutique
 
   function showStart() {
     overlay.replaceChildren();
@@ -638,7 +1048,7 @@ const MUSEE = <?= $donnees ?>;
     mk('div', { fontSize: 'clamp(28px, 5vw, 50px)', letterSpacing: '6px', color: GOLD, textTransform: 'uppercase', margin: '8px 0', textShadow: '0 3px 0 #000' }, overlay, 'Musée des Inventions');
     mk('div', { width: '220px', height: '1px', background: GOLD, margin: '6px 0 18px', boxShadow: '0 0 8px rgba(212,175,55,.6)' }, overlay);
     mk('div', { fontStyle: 'italic', color: '#e8d9b5', maxWidth: '560px', lineHeight: '1.6', marginBottom: '26px', fontSize: '15px' }, overlay,
-      'Parcourez les galeries, retrouvez les 20 vitrines d’inventions du passé et du futur… et peut-être une relique que personne n’a jamais exposée.');
+      'Parcourez les galeries, retrouvez les 20 vitrines d’inventions du passé et du futur… et peut-être des reliques que personne n’a jamais exposées.');
     const b = goldButton(overlay, 'START', true);
     b.addEventListener('click', startGame);
     mk('div', { fontSize: '13px', color: '#b8a582', marginTop: '22px' }, overlay, '(ou appuyez sur Entrée)');
@@ -674,35 +1084,14 @@ const MUSEE = <?= $donnees ?>;
   window.addEventListener('message', e => {
     if (e.origin === location.origin && e.data === 'fermer-boutique') fermerBoutique();
   });
+  const boutonCarte = goldButton(bar, '🗺 Carte (E)');
+  boutonCarte.addEventListener('click', () => {
+    boutonCarte.blur();
+    if (mode === 'maze') ouvrirCarte(); else if (mode === 'carte') fermerCarte();
+    else if (mode === 'start') showToast('Cliquez d\u2019abord sur START.');
+  });
   const boutonBoutique = goldButton(bar, '🛍 Boutique du musée');
   boutonBoutique.addEventListener('click', () => { boutonBoutique.blur(); ouvrirBoutique(); });
-
-  /* =====================================================================
-   * Relique piégée : l'écran se brouille (alerte), puis le Cyber Escape
-   * Challenge s'ouvre DANS le cadre de la vue 3D : le décor du musée reste
-   * visible derrière la fenêtre. Réussi : la relique est désamorcée et sa
-   * fiche s'ouvre. Fermé avant la fin : le piège reste actif.
-   * ===================================================================== */
-  let alerte = false, piegeRelique = null, piegeFin = 0;
-  function declencherPiege(r) {
-    mode = 'piege'; keys.clear();
-    piegeRelique = r; alerte = true;
-    piegeFin = performance.now() + 1700;
-  }
-  function lancerEscape() {
-    mode = 'escape';
-    CyberEscape.ouvrir({
-      conteneur: wrap,
-      nouvelle: true,
-      onFermer: reussi => {
-        const r = piegeRelique;
-        piegeRelique = null; alerte = false; keys.clear(); window.focus();
-        mode = 'maze';
-        if (reussi) { r.piegee = false; r.desamorcee = true; openFiche(r); }
-        else showToast('Le piège est toujours actif… retentez la vitrine.', 4.5);
-      }
-    });
-  }
 
   /* =====================================================================
    * Cartel (fiche) d'une relique
@@ -723,7 +1112,7 @@ const MUSEE = <?= $donnees ?>;
     const retro = r.id === 'jeux_retro', futur = r.epoque === 'futur';
     const ill = mk('canvas', {
       flex: '0 0 auto', width: '190px', height: '190px',
-      background: r.secret ? '#e9f3fb' : retro ? '#0b0220' : futur ? '#0a2238' : '#5a121d',
+      background: r.secret ? (r.jeu === 'escape' ? '#2a1a10' : '#e9f3fb') : retro ? '#0b0220' : futur ? '#0a2238' : '#5a121d',
       boxShadow: `0 0 0 3px ${INK}, 0 0 0 7px ${futur ? '#cfd8e0' : GOLD}`
     }, card);
     ill.width = 180; ill.height = 180;
@@ -746,7 +1135,7 @@ const MUSEE = <?= $donnees ?>;
     }
     const txt = mk('div', {}, card);
     mk('div', { fontSize: '12px', textTransform: 'uppercase', letterSpacing: '3px', color: '#7a5e18', marginBottom: '6px' }, txt,
-      (r.desamorcee ? '🔓 Piège désamorcé · ' : '') + (r.secret ? '★ Relique secrète' : (r.epoque === 'futur' ? 'Relique du futur' : 'Relique historique')));
+      r.secret ? '★ Relique secrète' : (r.epoque === 'futur' ? 'Relique du futur' : 'Relique historique'));
     mk('h2', { margin: '0 0 12px', fontSize: '26px', fontWeight: 'normal' }, txt, r.nom);
     mk('div', { width: '60px', height: '2px', background: GOLD, marginBottom: '12px' }, txt);
     for (const [k, v] of [['Date', r.date], ['Inventeur', r.inventeur], ['Lieu', r.lieu]]) {
@@ -763,17 +1152,15 @@ const MUSEE = <?= $donnees ?>;
     clearInterval(ficheAnim);
     const r = ficheOuverte;
     ficheOuverte = null;
-    if (r.secret && lancerJeu) { startPlatform(); return; }
-    if (!r.secret) {
-      r.taken = true;
-      if (normales.every(n => n.taken)) {
-        showToast(secrete.taken ? 'Visite complète, même la relique secrète !' : 'Toutes les inventions observées… mais un secret demeure peut-être.', 5);
-      } else {
-        showToast(`« ${r.nom} » ajoutée à votre carnet de visite.`);
-      }
-    }
+    if (r.secret && lancerJeu) { r.jeu === 'escape' ? startEscape(r) : startPlatform(); return; }
     css(overlay, { display: 'none' }); overlay.replaceChildren();
     mode = 'maze';
+    if (!r.secret) {
+      r.taken = true;
+      updateCounter();
+      if (normales.every(n => n.taken)) { showVictoire(); return; }
+      showToast(`« ${r.nom} » ajoutée à votre carnet de visite.`);
+    }
     updateCounter();
   }
 
@@ -804,9 +1191,19 @@ const MUSEE = <?= $donnees ?>;
   }
 
   function stopPlatform(reussi) {
-    if (reussi) { secrete.taken = true; showToast('★ Relique secrète découverte !', 5); }
+    finSecret(secretes.find(r => r.jeu === 'pingouin'), reussi);
+  }
+
+  // Retour au musée après un jeu secret (réussi ou abandonné)
+  function finSecret(r, reussi) {
     css(overlay, { display: 'none' }); overlay.replaceChildren();
     mode = 'maze'; keys.clear();
+    if (reussi) {
+      r.taken = true;
+      updateCounter();
+      if (normales.every(n => n.taken)) { showVictoire(); return; }
+      showToast('★ Relique secrète découverte !', 5);
+    }
     updateCounter();
   }
 
@@ -876,6 +1273,392 @@ const MUSEE = <?= $donnees ?>;
   }
 
   /* =====================================================================
+   * Carte globale du musée (touche E)
+   * ===================================================================== */
+  function ouvrirCarte() { mode = 'carte'; keys.clear(); }
+  function fermerCarte() { mode = 'maze'; keys.clear(); }
+
+  function drawCarte() {
+    const t = performance.now();
+    const fond = ctx.createRadialGradient(DW / 2, DH / 2, 80, DW / 2, DH / 2, DW * 0.7);
+    fond.addColorStop(0, '#f3e7c9'); fond.addColorStop(1, '#d2bd8f');
+    ctx.fillStyle = fond; ctx.fillRect(0, 0, DW, DH);
+    ctx.strokeStyle = GOLD_D; ctx.lineWidth = 3; ctx.strokeRect(12, 12, DW - 24, DH - 24);
+    ctx.strokeStyle = 'rgba(143,111,28,.5)'; ctx.lineWidth = 1; ctx.strokeRect(19.5, 19.5, DW - 39, DH - 39);
+
+    ctx.fillStyle = INK; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    ctx.font = '26px Georgia'; ctx.fillText('Plan du Musée des Inventions', DW / 2, 26);
+    ctx.font = 'italic 13px Georgia'; ctx.fillStyle = '#6b5a44';
+    ctx.fillText('E ou Échap : reprendre la visite', DW / 2, 58);
+
+    // Labyrinthe complet, mis à l'échelle
+    const top = 84, S = Math.min((DW - 80) / MW, (DH - top - 70) / MH);
+    const ox = (DW - MW * S) / 2, oy = top;
+    ctx.fillStyle = '#efe2c2'; ctx.fillRect(ox, oy, MW * S, MH * S);
+    ctx.fillStyle = '#5a1420';
+    for (let ty = 0; ty < MH; ty++) {
+      for (let tx = 0; tx < MW; tx++) {
+        if (map[ty * MW + tx]) ctx.fillRect(Math.floor(ox + tx * S), Math.floor(oy + ty * S), Math.ceil(S) + 1, Math.ceil(S) + 1);
+      }
+    }
+    const P = (r) => [ox + (r.tx) * S, oy + (r.ty) * S];
+
+    for (const r of boutiques) { const [x, y] = P(r); ctx.fillStyle = '#2a9d7a'; ctx.fillRect(x - S * 0.35, y - S * 0.35, S * 0.7, S * 0.7); }
+    for (const r of normales) {
+      const [x, y] = P(r);
+      ctx.beginPath();
+      if (r.taken) {
+        ctx.fillStyle = 'rgba(120,100,70,.45)'; ctx.arc(x, y, S * 0.28, 0, Math.PI * 2); ctx.fill();
+        continue;
+      }
+      const retro = r.id === 'jeux_retro';
+      ctx.fillStyle = retro ? `hsl(${(t / 8) % 360},95%,50%)` : (r.epoque === 'futur' ? '#1f7fb0' : '#b8902f');
+      ctx.arc(x, y, S * (retro ? 0.5 + 0.08 * Math.sin(t / 200) : 0.42), 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = INK; ctx.lineWidth = 1; ctx.stroke();
+    }
+    for (const r of secretes) {
+      const [x, y] = P(r);
+      if (r.taken) { etoile(ctx, x, y, S * 0.5, 'rgba(120,100,70,.5)'); continue; }
+      const halo = ctx.createRadialGradient(x, y, 0, x, y, S * 1.6);
+      halo.addColorStop(0, `rgba(199,125,255,${0.45 + 0.2 * Math.sin(t / 220)})`); halo.addColorStop(1, 'rgba(199,125,255,0)');
+      ctx.fillStyle = halo; ctx.fillRect(x - S * 1.6, y - S * 1.6, S * 3.2, S * 3.2);
+      etoile(ctx, x, y, S * (0.7 + 0.08 * Math.sin(t / 180)), '#9b3fe0');
+    }
+    const px = ox + pl.x * S, py = oy + pl.y * S;              // le joueur
+    ctx.fillStyle = `rgba(192,57,43,${0.25 + 0.15 * Math.sin(t / 150)})`;
+    ctx.beginPath(); ctx.arc(px, py, S * 1.1, 0, Math.PI * 2); ctx.fill();
+    drawStickFigure(ctx, px, py, pl.a, '#c0392b');
+
+    // Légende
+    const items = [['joueur', 'Vous'], ['histo', 'Relique historique'], ['futur', 'Relique du futur'], ['retro', 'Jeux rétros'],
+                   ['secret', 'Relique secrète'], ['vue', 'Déjà observée']];
+    if (boutiques.length) items.push(['boutique', 'Boutique']);
+    ctx.font = '13px Georgia'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    let lx = 40;
+    const ly = DH - 36;
+    for (const [type, label] of items) {
+      ctx.beginPath();
+      if (type === 'joueur') drawStickFigure(ctx, lx, ly, -Math.PI / 2, '#c0392b');
+      else if (type === 'secret') etoile(ctx, lx, ly, 8, '#9b3fe0');
+      else if (type === 'boutique') { ctx.fillStyle = '#2a9d7a'; ctx.fillRect(lx - 5, ly - 5, 10, 10); }
+      else {
+        ctx.fillStyle = { histo: '#b8902f', futur: '#1f7fb0', retro: `hsl(${(t / 8) % 360},95%,50%)`, vue: 'rgba(120,100,70,.45)' }[type];
+        ctx.arc(lx, ly, 6, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.fillStyle = INK; ctx.fillText(label, lx + 13, ly + 1);
+      lx += ctx.measureText(label).width + 44;
+    }
+    ctx.textAlign = 'right';
+    ctx.fillText(`Reliques : ${normales.filter(r => r.taken).length} / ${normales.length}   ★ ${nbSecrets()} / ${secretes.length}`, DW - 40, 40);
+  }
+
+  /* =====================================================================
+   * Victoire : les 20 reliques sont retrouvées
+   * ===================================================================== */
+  let boutonVictoire = null;
+  function showVictoire() {
+    mode = 'victoire'; keys.clear();
+    const trouves = nbSecrets(), reste = secretes.length - trouves;
+    const score = normales.length + trouves;
+    overlay.replaceChildren();
+    css(overlay, {
+      display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center',
+      background: 'radial-gradient(ellipse at center, rgba(70,22,30,.94) 0%, rgba(18,8,6,.98) 75%)', padding: '20px', boxSizing: 'border-box'
+    });
+    mk('div', { fontSize: '13px', letterSpacing: '6px', color: '#c9b48a', textTransform: 'uppercase' }, overlay,
+      reste ? 'Visite terminée' : 'Visite parfaite');
+    mk('div', { fontSize: 'clamp(28px, 5vw, 48px)', letterSpacing: '4px', color: GOLD, margin: '8px 0', textShadow: '0 3px 0 #000' }, overlay, 'Félicitations !');
+    mk('div', { width: '220px', height: '1px', background: GOLD, margin: '6px 0 16px', boxShadow: '0 0 8px rgba(212,175,55,.6)' }, overlay);
+    mk('div', { color: '#e8d9b5', fontSize: '16px', marginBottom: '18px' }, overlay,
+      `Vous avez retrouvé les ${normales.length} reliques du musée.`);
+    mk('div', { fontSize: '15px', letterSpacing: '4px', color: '#c9b48a', textTransform: 'uppercase' }, overlay, 'Score');
+    mk('div', { fontSize: '64px', color: GOLD, lineHeight: '1.1', textShadow: '0 0 20px rgba(212,175,55,.4)' }, overlay, String(score));
+    mk('div', { color: '#e8d9b5', fontSize: '15px', margin: '6px 0 22px' }, overlay,
+      `${normales.length} reliques observées + ${trouves} / ${secretes.length} relique${secretes.length > 1 ? 's' : ''} secrète${secretes.length > 1 ? 's' : ''} ` + '★'.repeat(trouves));
+    if (reste) {
+      mk('div', { fontStyle: 'italic', color: '#c9b48a', maxWidth: '520px', lineHeight: '1.5', marginBottom: '20px', fontSize: '14px' }, overlay,
+        `Il reste ${reste} relique${reste > 1 ? 's' : ''} secrète${reste > 1 ? 's' : ''} à découvrir. Elle${reste > 1 ? 's sont signalées' : ' est signalée'} par une étoile violette sur la mini-carte et sur la carte (touche E).`);
+      boutonVictoire = goldButton(overlay, 'REJOUER', true);
+      boutonVictoire.addEventListener('click', () => {
+        css(overlay, { display: 'none' }); overlay.replaceChildren(); boutonVictoire = null;
+        mode = 'maze'; keys.clear();
+        showToast('Cherchez les étoiles violettes sur la carte !', 4);
+      });
+    } else {
+      boutonVictoire = goldButton(overlay, 'NOUVELLE PARTIE', true);
+      boutonVictoire.addEventListener('click', () => location.reload());
+    }
+    mk('div', { fontSize: '13px', color: '#b8a582', marginTop: '16px' }, overlay, '(ou appuyez sur Entrée)');
+  }
+
+  /* =====================================================================
+   * Jeu secret n° 2 : la Salle Close (mini escape game)
+   * On clique sur les objets du cabinet pour trouver les 4 chiffres du code.
+   * ===================================================================== */
+  let esc = null, escCtx = null, escCanvas = null, clavier = null;
+  const HOTSPOTS = {
+    tableau: { x: 80, y: 92, w: 210, h: 150 },
+    horloge: { x: 350, y: 70, w: 120, h: 120 },
+    biblio: { x: 330, y: 210, w: 210, h: 190 },
+    coffre: { x: 575, y: 385, w: 130, h: 85 },
+    tapis: { x: 110, y: 455, w: 360, h: 100 },
+    porte: { x: 740, y: 110, w: 170, h: 300 }
+  };
+  const ROMAINS = ['I', 'II', 'III', 'IV'];
+
+  function startEscape(r) {
+    mode = 'escape'; keys.clear();
+    esc = {
+      r, code: Array.from({ length: 4 }, () => Math.floor(Math.random() * 10)), trouve: [false, false, false, false],
+      cle: false, coffreOuvert: false, tableauBouge: false, tapisSouleve: false, livreTire: false,
+      msg: 'Enfermé dans le cabinet secret du conservateur ! Trouvez les 4 chiffres du code de la porte.', gagne: false, survol: null
+    };
+    overlay.replaceChildren();
+    css(overlay, { display: 'block', background: '#000', padding: '0' });
+    escCanvas = mk('canvas', { display: 'block', width: '100%', height: '100%', cursor: 'default' }, overlay);
+    escCanvas.width = DW; escCanvas.height = DH;
+    escCtx = escCanvas.getContext('2d');
+    const coord = e => {
+      const b = escCanvas.getBoundingClientRect();
+      return [(e.clientX - b.left) * DW / b.width, (e.clientY - b.top) * DH / b.height];
+    };
+    const objetSous = (x, y) => Object.keys(HOTSPOTS).find(k => {
+      const h = HOTSPOTS[k]; return x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h;
+    }) || null;
+    escCanvas.addEventListener('mousemove', e => {
+      if (!esc || esc.gagne || clavier) return;
+      const o = objetSous(...coord(e));
+      if (o !== esc.survol) { esc.survol = o; css(escCanvas, { cursor: o ? 'pointer' : 'default' }); drawEscape(); }
+    });
+    escCanvas.addEventListener('click', e => {
+      if (!esc || esc.gagne || clavier) return;
+      const o = objetSous(...coord(e));
+      if (o) actionEscape(o);
+    });
+    drawEscape();
+  }
+
+  function indice(i, lieu) {
+    esc.trouve[i] = true;
+    esc.msg = `${lieu} un papier : « ${ROMAINS[i]} = ${esc.code[i]} ». Le ${i + 1}${i ? 'e' : 'er'} chiffre du code !`;
+  }
+
+  function actionEscape(o) {
+    if (o === 'tableau') {
+      if (!esc.tableauBouge) { esc.tableauBouge = true; indice(0, 'Derrière le tableau, glissé dans le cadre,'); }
+      else esc.msg = 'Le tableau penche légèrement. Plus rien derrière.';
+    } else if (o === 'horloge') {
+      if (!esc.trouve[1]) indice(1, 'Le balancier s’arrête. Coincé derrière le cadran,');
+      else esc.msg = 'L’horloge s’est figée. Tic… tac… plus rien.';
+    } else if (o === 'biblio') {
+      if (!esc.livreTire) { esc.livreTire = true; esc.cle = true; esc.msg = 'Un livre rouge dépasse… Vous le tirez : une petite clé dorée tombe ! (ajoutée à l’inventaire)'; }
+      else esc.msg = 'Des traités d’horlogerie, de mécanique, d’optique… Rien d’autre ici.';
+    } else if (o === 'coffre') {
+      if (esc.coffreOuvert) esc.msg = 'Le coffret est vide à présent.';
+      else if (!esc.cle) esc.msg = 'Un coffret verrouillé. Il faudrait une clé…';
+      else { esc.coffreOuvert = true; indice(2, 'La clé tourne dans la serrure ! Au fond du coffret,'); }
+    } else if (o === 'tapis') {
+      if (!esc.tapisSouleve) { esc.tapisSouleve = true; indice(3, 'Vous soulevez le coin du tapis : dessous,'); }
+      else esc.msg = 'Juste de la poussière sous le tapis.';
+    } else if (o === 'porte') {
+      ouvrirClavier();
+      return;
+    }
+    drawEscape();
+  }
+
+  function ouvrirClavier() {
+    let saisie = '';
+    clavier = mk('div', {
+      position: 'absolute', left: '50%', top: '50%', transform: 'translate(-50%, -50%)', padding: '20px 24px',
+      background: 'linear-gradient(#3b2414, #1c1008)', color: CREAM, textAlign: 'center',
+      boxShadow: `0 0 0 3px ${INK}, 0 0 0 6px ${GOLD}, 0 20px 40px rgba(0,0,0,.7)`
+    }, overlay);
+    mk('div', { fontSize: '13px', letterSpacing: '3px', color: '#c9b48a', textTransform: 'uppercase', marginBottom: '10px' }, clavier, 'Serrure à code');
+    const ecran = mk('div', {
+      fontFamily: '"Courier New", monospace', fontSize: '34px', letterSpacing: '10px', padding: '8px 14px', marginBottom: '6px',
+      background: '#0d1a12', color: '#7dffa8', border: `2px solid ${GOLD_D}`, minWidth: '170px'
+    }, clavier);
+    const info = mk('div', { fontSize: '13px', minHeight: '18px', marginBottom: '10px', color: '#e8d9b5' }, clavier, '');
+    const grille = mk('div', { display: 'grid', gridTemplateColumns: 'repeat(3, 56px)', gap: '8px', justifyContent: 'center' }, clavier);
+    const maj = () => { ecran.textContent = (saisie + '____').slice(0, 4); };
+    const tape = ch => {
+      if (ch === '←') saisie = saisie.slice(0, -1);
+      else if (ch === 'OK') { valider(); return; }
+      else if (saisie.length < 4) saisie += ch;
+      info.textContent = ''; maj();
+    };
+    const valider = () => {
+      if (saisie.length < 4) { info.textContent = 'Il faut 4 chiffres.'; return; }
+      if (saisie === esc.code.join('')) { fermerClavier(); esc.gagne = true; esc.msg = ''; drawEscape(); }
+      else { info.textContent = 'Code incorrect… la serrure résiste.'; saisie = ''; maj(); }
+    };
+    for (const ch of ['1', '2', '3', '4', '5', '6', '7', '8', '9', '←', '0', 'OK']) {
+      const b = mk('button', {
+        font: 'inherit', fontSize: '20px', padding: '10px 0', cursor: 'pointer', color: INK,
+        background: 'linear-gradient(#f6e08f, #b8902f)', border: `1px solid ${INK}`
+      }, grille, ch);
+      b.addEventListener('click', () => tape(ch));
+    }
+    mk('div', { fontSize: '12px', color: '#b8a582', marginTop: '12px' }, clavier, 'Clavier : chiffres, ← effacer, Entrée valider · Échap : fermer');
+    clavier.tape = tape;
+    maj();
+  }
+  function fermerClavier() { if (clavier) { clavier.remove(); clavier = null; } }
+
+  function toucheEscape(k, e) {
+    if (e.repeat) return;
+    if (esc.gagne) { if (k === 'Enter') { const r = esc.r; esc = null; finSecret(r, true); } return; }
+    if (clavier) {
+      if (k === 'Escape') fermerClavier();
+      else if (/^[0-9]$/.test(k)) clavier.tape(k);
+      else if (k === 'Backspace') clavier.tape('←');
+      else if (k === 'Enter') clavier.tape('OK');
+      return;
+    }
+    if (k === 'Escape') { const r = esc.r; esc = null; finSecret(r, false); }
+  }
+
+  function drawEscape() {
+    const c = escCtx, s = esc;
+    // Murs et sol du cabinet
+    c.fillStyle = '#1f3b36'; c.fillRect(0, 0, DW, 400);
+    c.fillStyle = 'rgba(212,175,55,.10)';
+    for (let y = 20; y < 380; y += 30) for (let x = (y / 30) % 2 ? 15 : 0; x < DW; x += 30) {
+      c.beginPath(); c.moveTo(x, y - 6); c.lineTo(x + 5, y); c.lineTo(x, y + 6); c.lineTo(x - 5, y); c.fill();
+    }
+    c.fillStyle = GOLD; c.fillRect(0, 0, DW, 8); c.fillRect(0, 300, DW, 5);
+    c.fillStyle = '#3b2414'; c.fillRect(0, 305, DW, 95);
+    for (let x = 10; x < DW; x += 120) { c.strokeStyle = '#5c3b22'; c.lineWidth = 2; c.strokeRect(x, 318, 100, 66); }
+    for (let i = 0; i < 8; i++) {                               // parquet
+      c.fillStyle = i % 2 ? '#8a5530' : '#7a4a28'; c.fillRect(0, 400 + i * 25, DW, 25);
+      c.fillStyle = '#3a1f0c'; c.fillRect(0, 400 + i * 25, DW, 1);
+      for (let x = (i % 2) * 70; x < DW; x += 140) c.fillRect(x, 400 + i * 25, 1, 25);
+    }
+
+    const H = HOTSPOTS;
+    // Tapis
+    c.save(); c.fillStyle = '#7a1622'; c.beginPath(); c.ellipse(290, 505, 180, 48, 0, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = GOLD; c.lineWidth = 3; c.beginPath(); c.ellipse(290, 505, 160, 38, 0, 0, Math.PI * 2); c.stroke();
+    c.strokeStyle = '#d9a441'; c.lineWidth = 1.5; c.beginPath(); c.ellipse(290, 505, 90, 20, 0, 0, Math.PI * 2); c.stroke();
+    if (s.tapisSouleve) {
+      c.fillStyle = '#5a0f18'; c.beginPath(); c.moveTo(420, 480); c.lineTo(470, 505); c.lineTo(440, 530); c.closePath(); c.fill();
+      c.fillStyle = CREAM; c.fillRect(430, 535, 26, 16);
+    }
+    c.restore();
+
+    // Tableau
+    c.save();
+    if (s.tableauBouge) { c.translate(185, 167); c.rotate(-0.12); c.translate(-185, -167); }
+    c.fillStyle = '#b8902f'; c.fillRect(H.tableau.x, H.tableau.y, H.tableau.w, H.tableau.h);
+    c.fillStyle = '#5e4610'; c.fillRect(H.tableau.x + 10, H.tableau.y + 10, H.tableau.w - 20, H.tableau.h - 20);
+    const sky = c.createLinearGradient(0, 102, 0, 232); sky.addColorStop(0, '#e8a65a'); sky.addColorStop(1, '#5a3a5c');
+    c.fillStyle = sky; c.fillRect(H.tableau.x + 14, H.tableau.y + 14, H.tableau.w - 28, H.tableau.h - 28);
+    c.fillStyle = '#2b1d2c'; c.beginPath(); c.moveTo(94, 228); c.lineTo(150, 160); c.lineTo(200, 200); c.lineTo(240, 150); c.lineTo(276, 228); c.fill();
+    c.restore();
+    if (s.tableauBouge) { c.fillStyle = CREAM; c.fillRect(268, 228, 26, 18); }
+
+    // Horloge murale
+    const hc = { x: H.horloge.x + 60, y: H.horloge.y + 60 };
+    c.fillStyle = '#5c3b22'; c.beginPath(); c.arc(hc.x, hc.y, 56, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#f4ecd8'; c.beginPath(); c.arc(hc.x, hc.y, 46, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = GOLD; c.lineWidth = 3; c.beginPath(); c.arc(hc.x, hc.y, 52, 0, Math.PI * 2); c.stroke();
+    c.fillStyle = INK; c.font = '11px Georgia'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    ['XII', 'III', 'VI', 'IX'].forEach((n, i) => { const a = -Math.PI / 2 + i * Math.PI / 2; c.fillText(n, hc.x + Math.cos(a) * 36, hc.y + Math.sin(a) * 36); });
+    const tt = s.trouve[1] ? 0 : performance.now() / 1000;
+    c.strokeStyle = INK; c.lineCap = 'round';
+    c.lineWidth = 4; c.beginPath(); c.moveTo(hc.x, hc.y); c.lineTo(hc.x + Math.cos(tt / 12 - 1.2) * 24, hc.y + Math.sin(tt / 12 - 1.2) * 24); c.stroke();
+    c.lineWidth = 2; c.beginPath(); c.moveTo(hc.x, hc.y); c.lineTo(hc.x + Math.cos(tt - 0.4) * 36, hc.y + Math.sin(tt - 0.4) * 36); c.stroke();
+
+    // Bibliothèque
+    const B = H.biblio;
+    c.fillStyle = '#4a2e1a'; c.fillRect(B.x, B.y, B.w, B.h);
+    c.fillStyle = '#2a170a'; c.fillRect(B.x + 8, B.y + 8, B.w - 16, B.h - 16);
+    const couleurs = ['#2c5aa0', '#6b8e23', '#8b5a2b', '#4b3b6b', '#a0522d', '#2f4f4f', '#b8902f'];
+    for (let row = 0; row < 3; row++) {
+      const y0 = B.y + 12 + row * 58;
+      c.fillStyle = '#4a2e1a'; c.fillRect(B.x + 8, y0 + 48, B.w - 16, 6);
+      for (let x = B.x + 12, i = 0; x < B.x + B.w - 22; i++) {
+        const w = 12 + ((i * 7 + row * 3) % 9);
+        const rouge = row === 1 && i === 5;
+        if (rouge && !s.livreTire) { c.fillStyle = '#c0392b'; c.fillRect(x - 2, y0 + 2, w + 4, 46); }
+        else if (!rouge) { c.fillStyle = couleurs[(i + row * 2) % couleurs.length]; c.fillRect(x, y0 + 8 + ((i * 5) % 6), w, 40 - ((i * 5) % 6)); }
+        x += w + 3;
+      }
+    }
+
+    // Coffret
+    const K = H.coffre;
+    c.fillStyle = '#5a3418'; c.fillRect(K.x, K.y + 28, K.w, K.h - 28);
+    if (s.coffreOuvert) {
+      c.fillStyle = '#2a170a'; c.fillRect(K.x + 6, K.y + 30, K.w - 12, 20);
+      c.fillStyle = '#7a4a24'; c.fillRect(K.x, K.y - 8, K.w, 20);
+    } else {
+      c.fillStyle = '#7a4a24'; c.beginPath(); c.moveTo(K.x, K.y + 30); c.quadraticCurveTo(K.x + K.w / 2, K.y - 6, K.x + K.w, K.y + 30); c.fill();
+    }
+    c.fillStyle = '#b8902f'; c.fillRect(K.x + 22, K.y + 10, 8, K.h - 10); c.fillRect(K.x + K.w - 30, K.y + 10, 8, K.h - 10);
+    c.fillRect(K.x + K.w / 2 - 10, K.y + 40, 20, 20); c.fillStyle = '#1c1008'; c.fillRect(K.x + K.w / 2 - 3, K.y + 45, 6, 10);
+
+    // Porte
+    const D = H.porte;
+    c.fillStyle = s.gagne ? '#f6e9c8' : '#3b2414'; c.fillRect(D.x, D.y, D.w, D.h);
+    if (!s.gagne) {
+      c.fillStyle = '#5c3b22'; c.fillRect(D.x + 14, D.y + 14, D.w - 28, D.h - 28);
+      c.strokeStyle = '#2a170a'; c.lineWidth = 3; c.strokeRect(D.x + 26, D.y + 28, D.w - 52, 110); c.strokeRect(D.x + 26, D.y + 156, D.w - 52, 120);
+      c.fillStyle = GOLD; c.beginPath(); c.arc(D.x + D.w - 30, D.y + 160, 8, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#111'; c.fillRect(D.x + D.w / 2 - 22, D.y + 60, 44, 54);
+      c.fillStyle = '#7dffa8'; c.font = '12px "Courier New"'; c.fillText('????', D.x + D.w / 2, D.y + 74);
+      c.fillStyle = '#555'; for (let i = 0; i < 9; i++) c.fillRect(D.x + D.w / 2 - 15 + (i % 3) * 11, D.y + 84 + Math.floor(i / 3) * 9, 8, 6);
+    }
+    c.strokeStyle = GOLD_D; c.lineWidth = 6; c.strokeRect(D.x - 3, D.y - 3, D.w + 6, D.h + 3);
+
+    // Surbrillance de l'objet survolé
+    if (s.survol && !s.gagne) {
+      const h = H[s.survol];
+      c.strokeStyle = 'rgba(255,230,150,.9)'; c.lineWidth = 2; c.setLineDash([8, 6]);
+      c.strokeRect(h.x - 4, h.y - 4, h.w + 8, h.h + 8); c.setLineDash([]);
+    }
+
+    // Lumière de lampe et vignette
+    const v = c.createRadialGradient(DW * 0.45, 250, 120, DW * 0.45, 300, DW * 0.75);
+    v.addColorStop(0, 'rgba(255,220,150,.06)'); v.addColorStop(1, 'rgba(0,0,0,.65)');
+    c.fillStyle = v; c.fillRect(0, 0, DW, DH);
+
+    // Interface
+    c.fillStyle = 'rgba(20,10,8,.85)'; c.fillRect(14, 14, 470, 58);
+    c.strokeStyle = GOLD; c.lineWidth = 2; c.strokeRect(15, 15, 468, 56);
+    c.fillStyle = GOLD; c.font = '17px Georgia'; c.textAlign = 'left'; c.textBaseline = 'top';
+    c.fillText('★ Relique secrète — La Salle Close', 28, 22);
+    c.fillStyle = CREAM; c.font = '13px Georgia';
+    c.fillText('Cliquez sur les objets pour fouiller · Échap : quitter', 28, 48);
+
+    c.fillStyle = 'rgba(20,10,8,.85)'; c.fillRect(DW - 250, 14, 236, 58);
+    c.strokeStyle = GOLD; c.strokeRect(DW - 249, 15, 234, 56);
+    c.fillStyle = '#c9b48a'; c.font = '11px Georgia'; c.fillText('CARNET DU CODE', DW - 236, 22);
+    c.fillStyle = '#7dffa8'; c.font = 'bold 24px "Courier New"';
+    c.fillText(esc.code.map((d, i) => (s.trouve[i] ? d : '_')).join(' '), DW - 236, 38);
+    c.fillStyle = s.cle ? GOLD : 'rgba(201,180,138,.35)'; c.font = '13px Georgia'; c.textAlign = 'right';
+    c.fillText(s.cle ? 'Clé dorée' : 'Inventaire vide', DW - 26, 46);
+
+    if (s.msg) {
+      c.font = '16px Georgia';
+      const w = Math.min(DW - 40, c.measureText(s.msg).width + 40);
+      c.fillStyle = 'rgba(20,10,8,.88)'; c.fillRect((DW - w) / 2, DH - 62, w, 44);
+      c.strokeStyle = GOLD; c.strokeRect((DW - w) / 2 + 1, DH - 61, w - 2, 42);
+      c.fillStyle = CREAM; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillText(s.msg, DW / 2, DH - 40, DW - 60);
+    }
+
+    if (s.gagne) {
+      c.fillStyle = 'rgba(20,10,8,.82)'; c.fillRect(0, 0, DW, DH);
+      c.fillStyle = GOLD; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.font = '34px Georgia'; c.fillText('Clic ! La porte s’ouvre…', DW / 2, DH / 2 - 30);
+      c.fillStyle = CREAM; c.font = 'italic 18px Georgia';
+      c.fillText('Relique secrète découverte. Entrée : retourner au musée', DW / 2, DH / 2 + 16);
+    }
+  }
+
+  /* =====================================================================
    * Clavier et boucle principale
    * ===================================================================== */
   // Commandes ZQSD (clavier AZERTY) ; minuscules pour fonctionner aussi avec Verr. Maj
@@ -883,13 +1666,18 @@ const MUSEE = <?= $donnees ?>;
   window.addEventListener('keydown', e => {
     const k = touche(e);
     if (mode === 'boutique') { if (k === 'Escape') fermerBoutique(); return; }
-    if (mode === 'piege') { e.preventDefault(); return; }
-    if (mode === 'escape') { if (k === 'Escape') CyberEscape.fermer(); return; }
     if (k === 'Enter' || k === ' ') e.preventDefault();
     if (mode === 'start') {
       if (k === 'Enter' && !e.repeat) startGame();
+    } else if (mode === 'carte') {
+      if ((k === 'e' || e.code === 'KeyE' || k === 'Escape') && !e.repeat) fermerCarte();
+    } else if (mode === 'victoire') {
+      if (k === 'Enter' && !e.repeat && boutonVictoire) boutonVictoire.click();
+    } else if (mode === 'escape') {
+      toucheEscape(k, e);
     } else if (mode === 'maze') {
-      if (k === 'Enter') { if (!e.repeat) { const r = relicInFront(); if (r) { if (r.produit) ouvrirBoutique(r.produit); else if (r.piegee) declencherPiege(r); else openFiche(r); } } }
+      if (k === 'e' || e.code === 'KeyE') { if (!e.repeat) ouvrirCarte(); }
+      else if (k === 'Enter') { if (!e.repeat) { const r = relicInFront(); if (r) { if (r.produit) ouvrirBoutique(r.produit); else openFiche(r); } } }
       else keys.add(k);
     } else if (mode === 'fiche') {
       if (e.repeat) return;
@@ -906,27 +1694,40 @@ const MUSEE = <?= $donnees ?>;
   window.addEventListener('blur', () => keys.clear());
 
   let last = performance.now();
+  let erreurAffichee = false;
   function frame(now) {
+    try { boucle(now); }
+    catch (err) {                                      // une erreur s'affiche au lieu de figer le jeu
+      console.error(err);
+      if (!erreurAffichee) {
+        erreurAffichee = true;
+        mk('div', { color: '#ff8a80', fontSize: '13px', marginTop: '8px', maxWidth: '900px', textAlign: 'center' }, null,
+          'Erreur : ' + (err && err.message ? err.message : err) + ' (mode : ' + mode + ')');
+      }
+      mode = 'maze';
+    }
+    requestAnimationFrame(frame);
+  }
+  function boucle(now) {
     const ms = Math.min(100, now - last); last = now;
     if (mode === 'maze') {
       update(ms / 1000);
       renderScene();
-    } else if (mode === 'piege' || mode === 'escape') {              // le musée reste affiché derrière l'alerte
-      if (mode === 'piege' && now >= piegeFin) lancerEscape();
-      renderScene();
+    } else if (mode === 'carte') {
+      drawCarte();
+    } else if (mode === 'escape' && esc && !esc.gagne) {
+      drawEscape();                                    // anime l'horloge
     } else if (mode === 'platform') {
       acc += ms;
       while (acc >= 1000 / 60) { platformStep(); acc -= 1000 / 60; }
       platformRender();
     }
-    requestAnimationFrame(frame);
   }
 
   updateCounter();
   renderScene();       // décor visible derrière l'écran START
   showStart();
   requestAnimationFrame(frame);
->>>>>>> f6c9173110b886e9f42529432c217075114f5529
 })();
 </script>
 </body>
