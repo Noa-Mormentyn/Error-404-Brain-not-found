@@ -95,6 +95,22 @@ $note = $p['reviews']['notation'] ?? null;
 $nbAvis = $p['reviews']['count'] ?? 0;
 $co2 = $p['climateImpactKgCO2e']['total'] ?? null;
 $suffixe = $embarque ? '&embed=1' : '';
+
+/* Carrousel : une carte par article du catalogue (premier coloris disponible) */
+$cartes = [];
+foreach ($catalogue as $cle => $article) {
+    $dispo = array_values(array_filter($article['models'] ?? [], fn($m) => !empty($m['isModelAvailable'])));
+    $m0 = $dispo[0] ?? [];
+    $cartes[] = [
+        'id'     => (string) $cle,
+        'nature' => $article['natureLabel'] ?? '',
+        'nom'    => $article['webLabel'] ?? '',
+        'image'  => $m0['medias']['images']['product'][0]['url'] ?? '',
+        'prix'   => isset($m0['skus'][0]['price'])
+                        ? number_format((float) $m0['skus'][0]['price'], 2, ',', ' ') . ' €'
+                        : '',
+    ];
+}
 ?>
 <!DOCTYPE html>
 <html lang="fr">
@@ -156,17 +172,55 @@ $suffixe = $embarque ? '&embed=1' : '';
   .barre { position:fixed; left:0; right:0; bottom:0; display:flex; flex-wrap:wrap; gap:14px; align-items:center; justify-content:center; padding:12px 16px; background:var(--carte); border-top:1px solid var(--trait); }
   .mention { text-align:center; font-size:12px; color:var(--doux); margin-top:28px; }
   :focus-visible { outline:3px solid #d4af37; outline-offset:2px; }
+  .vitrine { display:flex; align-items:center; gap:8px; padding:14px 12px; background:var(--carte); border-bottom:1px solid var(--trait); }
+  .rail { position:relative; flex:1; min-width:0; list-style:none; margin:0; padding:4px 2px 8px; display:flex; gap:14px; overflow-x:auto; scroll-snap-type:x mandatory; scrollbar-width:thin; }
+  .diapo { flex:0 0 150px; display:flex; scroll-snap-align:start; }
+  .diapo a { flex:1; display:flex; flex-direction:column; gap:4px; padding:10px; color:var(--texte); text-decoration:none; font-size:13px; background:var(--fond); border:1px solid var(--trait); border-radius:var(--rond); }
+  .diapo a:hover { border-color:var(--accent); }
+  .diapo a[aria-current="true"] { border-color:var(--accent); box-shadow:0 0 0 2px var(--accent); }
+  .visuel { aspect-ratio:1; display:flex; align-items:center; justify-content:center; background:#fff; border-radius:var(--rond); overflow:hidden; }
+  .visuel img { width:100%; height:100%; object-fit:contain; }
+  .nature { font-size:11px; letter-spacing:1px; text-transform:uppercase; color:var(--doux); }
+  .nom { font-weight:600; line-height:1.25; }
+  .prix { margin-top:auto; font-weight:bold; color:var(--accent); }
+  .fleche { flex:0 0 auto; width:40px; height:40px; padding:0; border-radius:50%; font-size:24px; line-height:1; }
+  @media (max-width:520px) { .diapo { flex-basis:128px; } }
+  .fiches-haut { display:flex; align-items:center; gap:10px; }
+  .fiches-rail { flex:1; min-width:0; display:flex; overflow-x:auto; scroll-snap-type:x mandatory; scrollbar-width:none; }
+  .fiches-rail::-webkit-scrollbar { display:none; }
+  .fiche-slide { flex:0 0 100%; scroll-snap-align:start; padding:14px 12px; }
+  .fiche-slide h3 { margin:0 0 10px; font-size:15px; letter-spacing:1px; text-transform:uppercase; color:var(--accent); }
+  .fiche-slide p { margin:0; white-space:pre-line; line-height:1.6; }
+  .fiches-bas { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:8px; }
+  .fiche-points { display:flex; flex-wrap:wrap; gap:8px; }
+  .fiche-points button { width:12px; height:12px; padding:0; border-radius:50%; border:1px solid var(--trait); background:transparent; }
+  .fiche-points button[aria-current="true"] { background:var(--accent); border-color:var(--accent); }
+  #ficheCompteur { font:600 14px ui-monospace,Consolas,monospace; color:var(--doux); white-space:nowrap; }
 </style>
 </head>
 <body class="<?= $e($profil) ?>">
 
 <nav aria-label="Boutique du musée">
   <strong>Boutique du Musée</strong>
-  <?php foreach ($catalogue as $cle => $article): ?>
-    <a href="produit.php?id=<?= $e($cle) . $suffixe ?>"<?= (string) $cle === $id ? ' aria-current="page"' : '' ?>><?= $e($article['natureLabel'] ?? $article['webLabel']) ?></a>
-  <?php endforeach; ?>
   <a href="index.php" id="retour">← Retour au musée</a>
 </nav>
+
+<section class="vitrine" aria-label="Autres articles de la boutique">
+  <button type="button" class="fleche" id="precedent" aria-label="Articles précédents">‹</button>
+  <ul class="rail" id="rail">
+    <?php foreach ($cartes as $carte): ?>
+    <li class="diapo">
+      <a href="produit.php?id=<?= $e($carte['id']) . $suffixe ?>"<?= $carte['id'] === $id ? ' aria-current="true"' : '' ?>>
+        <span class="visuel"><?php if ($carte['image']): ?><img src="<?= $e($carte['image']) ?>" alt="" loading="lazy"><?php endif; ?></span>
+        <span class="nature"><?= $e($carte['nature']) ?></span>
+        <span class="nom"><?= $e($carte['nom']) ?></span>
+        <span class="prix"><?= $e($carte['prix']) ?></span>
+      </a>
+    </li>
+    <?php endforeach; ?>
+  </ul>
+  <button type="button" class="fleche" id="suivant" aria-label="Articles suivants">›</button>
+</section>
 
 <main>
 <?php if ($profil === 'essentiel'): /* =================== MOULE « ESSENTIEL » =================== */ ?>
@@ -290,10 +344,26 @@ $suffixe = $embarque ? '&embed=1' : '';
 
   <section class="carte">
     <h2>Fiche technique complète</h2>
-    <?php foreach ($fonctions as $titre => $texte): ?>
-      <details><summary><?= $e($titre) ?></summary><p><?= $e($texte) ?></p></details>
-    <?php endforeach; ?>
-    <details><summary>TESTS EN LABORATOIRE ET SUR LE TERRAIN</summary><p><?= $e($p['labTests'] ?? '') ?></p></details>
+    <div class="fiches-haut">
+      <button type="button" class="fleche" id="ficheAvant" aria-label="Caractéristique précédente">‹</button>
+      <div class="fiches-rail" id="ficheRail" tabindex="0" aria-label="Caractéristiques du produit">
+        <?php foreach ($fonctions as $titre => $texte): ?>
+        <article class="fiche-slide">
+          <h3><?= $e($titre) ?></h3>
+          <p><?= $e($texte) ?></p>
+        </article>
+        <?php endforeach; ?>
+        <article class="fiche-slide">
+          <h3>Tests en laboratoire et sur le terrain</h3>
+          <p><?= $e($p['labTests'] ?? '') ?></p>
+        </article>
+      </div>
+      <button type="button" class="fleche" id="ficheApres" aria-label="Caractéristique suivante">›</button>
+    </div>
+    <div class="fiches-bas">
+      <div class="fiche-points" id="fichePoints"></div>
+      <span id="ficheCompteur">1 / <?= count($fonctions) + 1 ?></span>
+    </div>
   </section>
 
   <section class="carte">
@@ -485,6 +555,65 @@ const P = <?= $donnees ?>;
   }
 
   couleurs(); tailles(); galerie(); afficherPanier();
+})();
+</script>
+<script>
+/* Carrousel des articles : flèches, centrage sur l'article en cours */
+(() => {
+  const rail = document.getElementById('rail');
+  const avant = document.getElementById('precedent');
+  const apres = document.getElementById('suivant');
+  const pas = () => rail.clientWidth * 0.8;
+  const majFleches = () => {
+    avant.disabled = rail.scrollLeft <= 2;
+    apres.disabled = rail.scrollLeft + rail.clientWidth >= rail.scrollWidth - 2;
+  };
+  avant.addEventListener('click', () => rail.scrollBy({ left: -pas(), behavior: 'smooth' }));
+  apres.addEventListener('click', () => rail.scrollBy({ left: pas(), behavior: 'smooth' }));
+  rail.addEventListener('scroll', majFleches, { passive: true });
+  window.addEventListener('resize', majFleches);
+
+  const courant = rail.querySelector('[aria-current="true"]');
+  if (courant) {
+    const li = courant.parentElement;
+    rail.scrollLeft = li.offsetLeft - (rail.clientWidth - li.offsetWidth) / 2;
+  }
+  majFleches();
+})();
+</script>
+<script>
+/* Fiche technique en carrousel : une caractéristique à la fois */
+(() => {
+  const rail = document.getElementById('ficheRail');
+  const avant = document.getElementById('ficheAvant');
+  const apres = document.getElementById('ficheApres');
+  const conteneurPoints = document.getElementById('fichePoints');
+  const compteur = document.getElementById('ficheCompteur');
+  const diapos = [...rail.children];
+  const largeur = () => rail.clientWidth;
+
+  diapos.forEach((_, i) => {
+    const point = document.createElement('button');
+    point.type = 'button';
+    point.setAttribute('aria-label', `Aller à la caractéristique ${i + 1}`);
+    point.addEventListener('click', () => rail.scrollTo({ left: i * largeur(), behavior: 'smooth' }));
+    conteneurPoints.appendChild(point);
+  });
+  const points = [...conteneurPoints.children];
+
+  const majAffichage = () => {
+    const i = Math.min(diapos.length - 1, Math.max(0, Math.round(rail.scrollLeft / largeur())));
+    points.forEach((pt, k) => pt.setAttribute('aria-current', k === i ? 'true' : 'false'));
+    compteur.textContent = `${i + 1} / ${diapos.length}`;
+    avant.disabled = i === 0;
+    apres.disabled = i === diapos.length - 1;
+  };
+
+  avant.addEventListener('click', () => rail.scrollBy({ left: -largeur(), behavior: 'smooth' }));
+  apres.addEventListener('click', () => rail.scrollBy({ left: largeur(), behavior: 'smooth' }));
+  rail.addEventListener('scroll', majAffichage, { passive: true });
+  window.addEventListener('resize', majAffichage);
+  majAffichage();
 })();
 </script>
 </body>
